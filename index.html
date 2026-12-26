@@ -67,6 +67,7 @@ nav button{font-size:.8rem;padding:6px;opacity:.75}nav button.on{opacity:1;backg
   <input id="from" placeholder="وصف مكان الانطلاق (مثلاً: شارع 60)" maxlength="100">
   <input id="to" placeholder="حدد وجهتك" maxlength="100">
   <div class="row types" id="types"></div><button class="go" id="ask">اطلب رحلة الآن</button></div></div>
+ <div id="live" class="map" hidden></div>
  <div id="trip"></div>
 </section>
 <section data-page="trips" hidden><div id="history"></div></section>
@@ -101,6 +102,15 @@ async function start(){
 }
 
 const types=[['اقتصادية',12000,4],['مريحة',15000,4],['عائلية',20000,6]];
+let live,car,meet,framed=0;
+function track(r){
+ const on=!!r&&r.status=='accepted';$('live').hidden=!on;if(!on||!window.L)return;
+ if(!live){live=L.map('live').setView([33.425,43.3],13);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(live)}
+ live.invalidateSize();const a=[r.pickup_lat,r.pickup_lng],has=r.driver_lat!=null;
+ if(meet)meet.remove();meet=dot(a,live);
+ if(has){const c=[r.driver_lat,r.driver_lng];if(!car)car=L.marker(c,{icon:L.divIcon({className:'',html:'<div style="font-size:30px">🚕</div>',iconSize:[34,34]})}).addTo(live);car.setLatLng(c);if(framed!=r.id){framed=r.id;live.fitBounds([a,c],{maxZoom:16,padding:[40,40]})}else if(!live.getBounds().contains(c))live.fitBounds([a,c],{maxZoom:16,padding:[40,40]})}
+ else{if(car){car.remove();car=null}live.setView(a,15)}
+}
 let user=load('merhal_rider'),kind=0,spot,pin,map,seen=load('merhal_seen')||0;
 const drawTypes=()=>$('types').innerHTML=types.map((t,i)=>`<button data-kind="${i}" class="${i==kind?'on':''}">${I.car}<br>${t[0]}<br><small>حتى ${t[2]} ركاب</small><br>${money(t[1])}</button>`).join('');
 function pick(lat,lng){spot={lat,lng};if(pin)pin.remove();pin=dot([lat,lng],map);$('picked').textContent='تم تحديد مكان الانطلاق ✓'}
@@ -112,9 +122,10 @@ async function refresh(){
   if(error)throw error;
   const r=data[0],show=r&&(r.status=='waiting'||r.status=='accepted'||(r.status=='done'&&r.id>seen));
   const was=$('order').hidden;$('order').hidden=!!show;$('trip').hidden=!show;if(was&&!show&&map)map.invalidateSize();
+  track(show?r:null);
   if(!show)put('trip','');
   else if(r.status=='waiting')put('trip',`<div class="card" style="text-align:center"><div class="radar">${I.car}</div><h2>جاري البحث عن سائق قريب...</h2><p>${esc(r.destination)} - ${money(r.price)}</p><button data-cancel="${r.id}">إلغاء الطلب</button></div>`);
-  else if(r.status=='accepted')put('trip',`<div class="card"><h2>تفاصيل الرحلة</h2><p><b>الكابتن ${esc(r.driver_name)}</b></p><p>${esc(r.driver_car)}</p>${tel(r.driver_phone)}<div class="line"><span>الوجهة</span><b>${esc(r.destination)}</b></div><div class="line"><span>الأجرة (كاش)</span><b>${money(r.price)}</b></div><button class="blue">السائق بالطريق إليك</button></div>`);
+  else if(r.status=='accepted')put('trip',`<div class="card"><h2>تفاصيل الرحلة</h2><p><b>الكابتن ${esc(r.driver_name)}</b></p><p>${esc(r.driver_car)}</p>${tel(r.driver_phone)}<div class="line"><span>الوجهة</span><b>${esc(r.destination)}</b></div><div class="line"><span>الأجرة (كاش)</span><b>${money(r.price)}</b></div><button class="blue">${r.driver_lat!=null?'السائق بالطريق إليك 🚕':'بانتظار موقع السائق...'}</button></div>`);
   else put('trip',`<div class="card" style="text-align:center"><div class="check">✓</div><h2>تمت الرحلة</h2><p>شكراً لاستخدامك تكسي مرحال</p><div class="line"><span>الأجرة</span><b>${money(r.price)}</b></div><p>قيّم السائق</p><div class="stars">${[1,2,3,4,5].map(n=>`<button data-rate="${n}" data-id="${r.id}" aria-label="${n} نجوم">${n<=(r.rating||0)?'★':'☆'}</button>`).join('')}</div><button class="go" data-ok="${r.id}">تم</button></div>`);
   const st={waiting:'قيد البحث',accepted:'جارية',done:'مكتملة',cancelled:'ملغاة'};
   put('history',data.length?data.map(x=>`<div class="card"><b>${esc(x.destination)}</b><p>${money(x.price)} - ${st[x.status]}</p><small>${new Date(x.created_at).toLocaleString('ar-IQ')}</small></div>`).join(''):'<div class="card">ماكو رحلات بعد.</div>');
