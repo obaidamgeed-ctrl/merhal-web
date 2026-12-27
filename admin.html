@@ -69,12 +69,13 @@ body:has(section[data-page=home]:not([hidden]) #work:not([hidden]) #chip) header
 #sheet>*{pointer-events:auto}#sheet .card{margin:8px 0}#online small{color:#fff;opacity:.9}#online:not(.go) small{color:#fff}#online{font-size:1.1rem;padding:14px;box-shadow:0 6px 20px #0004}
 </style><link rel="manifest" href="manifest-admin.json"><meta name="theme-color" content="#173B75"><link rel="apple-touch-icon" href="icon-admin-192.png"></head><body><div id="msg" role="alert" hidden></div><div class="app admin"><header>إدارة مرحال</header><div id="gate" class="card">جاري التحميل...</div>
 <div class="card" id="alogin" hidden><h2>دخول الإدارة</h2><p>اكتب رقم هاتفك المسجل بالإدارة</p><input id="aphone" type="tel" dir="ltr" placeholder="07XXXXXXXXX"><button class="go" id="alog">دخول برمز واتساب</button></div>
-<div id="panel" hidden><div class="tabs"><button data-atab="home" class="on">الرئيسية</button><button data-atab="support" class="">الدعم</button><button data-atab="rides" class="">الرحلات</button><button data-atab="drivers" class="">السواق</button><button data-atab="apps" class="">الطلبات</button><button data-atab="places" class="">الأماكن</button><button data-atab="settings" class="">الإعدادات</button><button data-atab="staff" class="">الموظفين</button></div>
+<div id="panel" hidden><div class="tabs"><button data-atab="home" class="on">الرئيسية</button><button data-atab="support" class="">الدعم</button><button data-atab="rides" class="">الرحلات</button><button data-atab="drivers" class="">السواق</button><button data-atab="apps" class="">الطلبات</button><button data-atab="msgs" class="">الإشعارات</button><button data-atab="places" class="">الأماكن</button><button data-atab="settings" class="">الإعدادات</button><button data-atab="staff" class="">الموظفين</button></div>
 <section data-a="home"><div id="stats"></div></section>
 <section data-a="support" hidden><div class="card"><h2>الزبائن والمحافظ</h2><input id="qrider" placeholder="🔍 رقم الهاتف أو الاسم"><small>تأكد المبلغ واصل بالماستر قبل الشحن</small></div><div id="riders"></div></section>
 <section data-a="rides" hidden><div class="card"><h2>الرحلات</h2><input id="qride" placeholder="🔍 رقم الرحلة أو رقم الهاتف"></div><div id="rides"></div></section>
 <section data-a="drivers" hidden><div class="card"><input id="qdriver" placeholder="🔍 اسم السائق أو رقمه"></div><div id="drivers"></div></section>
 <section data-a="apps" hidden><div id="apps"></div></section>
+<section data-a="msgs" hidden><div class="card"><h2>🔔 إرسال إشعار</h2><p>لمنو ترسل؟</p><div class="row"><button data-to-msg="rider" class="go">الركاب</button><button data-to-msg="driver">السواق</button><button data-to-msg="all">الكل</button></div><input id="mtitle" placeholder="العنوان (مثلاً: عرض اليوم)" maxlength="60"><input id="mbody" placeholder="نص الإشعار" maxlength="200"><button class="go" id="msend">إرسال</button><small>يوصل بس للي مفعّل الإشعارات بموبايله</small></div><div id="msgs"></div></section>
 <section data-a="places" hidden><div class="card"><h2>📍 أسماء الأماكن</h2><p>المس مكان على الخريطة، اكتب اسمه، واضغط حفظ</p><div id="map" class="map"></div><button id="myloc">موقعي الحالي</button><input id="pname" placeholder="اسم المكان (مثلاً: جسر الورار)" maxlength="60"><button class="go" id="addplace">حفظ المكان</button><div id="places"></div></div></section>
 <section data-a="settings" hidden><div class="card" id="cfg"></div></section>
 <section data-a="staff" hidden><div class="card"><h2>إضافة موظف دعم</h2><p>لازم يكون مسجل رقمه بتطبيق الراكب ومأكده</p><input id="slabel" placeholder="اسم الموظف" maxlength="40"><input id="sphone" type="tel" dir="ltr" placeholder="07XXXXXXXXX"><button class="go" id="addstaff">إضافة</button></div><div id="staff"></div></section>
@@ -164,7 +165,8 @@ async function start(){
  if(!session){const r=await db.auth.signInAnonymously();if(r.error)return say('فشل الدخول: '+r.error.message);session=r.data.session}
  authUser=session.user;me=session.user.id;bell();await refresh();setInterval(refresh,3000);
 }
-let map=null,types=[],built=false,atab='home',role='';
+let map=null,types=[],built=false,atab='home',role='',mto='rider';
+const toName={rider:'الركاب',driver:'السواق',all:'الكل'};
 const st={waiting:'قيد البحث',accepted:'جارية',done:'مكتملة',cancelled:'ملغاة'};
 const vname=k=>(types.find(v=>v.key==k)||{}).name||'';
 const must=r=>{if(r.error)throw r.error;return r.data};
@@ -176,9 +178,9 @@ async function refresh(){
   const a=must(await db.from('admins').select().eq('id',me));
   if(!a.length){gate('<p>هذا الحساب مو من الإدارة. ادخل برقمك.</p>');$('alogin').hidden=false;return}
   role=a[0].role;$('gate').hidden=true;$('alogin').hidden=true;$('panel').hidden=false;
-  document.querySelectorAll('[data-atab="settings"],[data-atab="staff"]').forEach(b=>b.hidden=role!='owner');
+  document.querySelectorAll('[data-atab="settings"],[data-atab="staff"],[data-atab="msgs"]').forEach(b=>b.hidden=role!='owner');
   types=must(await db.from('vehicle_types').select().order('sort'));
-  await ({home,support,rides,drivers,apps,places,settings,staff})[atab]();
+  await ({home,support,rides,drivers,apps,msgs,places,settings,staff})[atab]();
  }catch(e){say('صار خطأ: '+e.message)}finally{busy=false}
 }
 async function home(){
@@ -205,6 +207,10 @@ async function apps(){
  const list=must(await db.from('applications').select().eq('status','pending').order('created_at'));
  put('apps',`<div class="card"><h2>طلبات السواق (${list.length})</h2></div>`+list.map(x=>`<div class="card"><b>${esc(x.name)}</b><p dir="ltr">${esc(x.phone)}</p><p>${esc(x.car)} - ${esc(vname(x.vehicle))}</p><button data-docs="${x.id}">عرض المستمسكات</button><div id="docs_${x.id}"></div><div class="row"><button class="go" data-ok="${x.id}">قبول</button><button data-no="${x.id}">رفض</button></div></div>`).join(''));
 }
+async function msgs(){
+ const list=must(await db.from('broadcasts').select().order('id',{ascending:false}).limit(20));
+ put('msgs',list.map(x=>`<div class="card"><b>${esc(x.title)}</b><p>${esc(x.body)}</p><small>إلى: ${toName[x.target]} - ${when(x.created_at)} - ${x.sent==null?'جاري الإرسال...':'وصل لـ '+x.sent+' موبايل'}</small></div>`).join(''));
+}
 let amap,spot,mark;
 function setSpot(lat,lng){spot={lat,lng};if(mark)mark.remove();mark=dot([lat,lng],amap)}
 function initMap(){amap=makeMap();if(!amap)return;amap.on('click',e=>{const p=e.latlng.wrap();setSpot(p.lat,p.lng)})}
@@ -230,6 +236,8 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;const id=b.id,d=b.dataset;
  if(id=='alog'){const p=$('aphone').value.trim();if(!okPhone(p))return say('اكتب رقم صحيح');if(await verifyPhone(p))refresh();return}
  if(d.atab){atab=d.atab;document.querySelectorAll('[data-atab]').forEach(x=>x.className=x.dataset.atab==atab?'on':'');document.querySelectorAll('[data-a]').forEach(x=>x.hidden=x.dataset.a!=atab);refresh()}
+ if(d.toMsg){mto=d.toMsg;document.querySelectorAll('[data-to-msg]').forEach(x=>x.className=x.dataset.toMsg==mto?'go':'')}
+ if(id=='msend'){const t=$('mtitle').value.trim(),m=$('mbody').value.trim();if(!t||!m)return say('اكتب العنوان والنص');if(!confirm('إرسال الإشعار إلى '+toName[mto]+'؟'))return;b.disabled=true;if(await act('admin_broadcast',{p_to:mto,p_title:t,p_body:m},'انرسل ✓')){$('mtitle').value='';$('mbody').value='';setTimeout(refresh,4000)}b.disabled=false}
  if(id=='savecfg'){
   let res=await db.from('settings').update({commission:+$('commission').value,support_phone:$('support').value.trim(),police_phone:$('police').value.trim()}).eq('id',1).select();
   for(const v of types){if(res.error)break;res=await db.from('vehicle_types').update({base:+$('base_'+v.key).value,per_km:+$('km_'+v.key).value}).eq('key',v.key).select()}
