@@ -117,7 +117,20 @@ async function verifyPhone(p){
    const g=await db.auth.getUser();authUser=g.data.user;me=authUser.id;finish(true)};
  });
 }
-function baseLayer(m){
+// TomTom first (public browser key); if it refuses every tile, fall back to the next one
+const TT='gwDmCtmI2GnNIyKs118pUm90IARNeRW6';
+const TILES=[
+ `https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${TT}&tileSize=512&view=Unified&language=ar`,
+ `https://api.tomtom.com/maps/orbis/map-display/tile/{z}/{x}/{y}.png?apiVersion=1&key=${TT}&style=street-light&tileSize=512&language=ar`,
+ `https://api.tomtom.com/maps/orbis/display/raster/tile/{z}/{x}/{y}?apiVersion=2&key=${TT}&style=street-light&tileSize=512`];
+function baseLayer(m,i=0){
+ if(!TILES[i])return freeLayer(m);
+ m.setMaxZoom(19);
+ const layer=L.tileLayer(TILES[i],{maxZoom:19,attribution:'© TomTom'});let ok=0,bad=0;
+ layer.on('tileload',()=>ok++);
+ layer.on('tileerror',()=>{if(!ok&&++bad==3){layer.remove();baseLayer(m,i+1)}});
+ layer.addTo(m);return layer}
+function freeLayer(m){
  const raster=()=>L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
  if(!window.maplibregl||!L.maplibreGL)return raster();
  try{
