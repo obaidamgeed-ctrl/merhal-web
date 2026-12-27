@@ -61,6 +61,12 @@ nav button{font-size:.8rem;padding:6px;opacity:.75}nav button.on{opacity:1;backg
 .pl{font:600 11px sans-serif;padding:1px 5px}#map:not(.near) .pl{display:none}.found button{display:block;width:100%;text-align:right;margin:4px 0}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;position:sticky;top:0;background:#f4f7fd;z-index:1200}.tabs button{width:auto;flex:0 0 auto;margin:0;padding:8px 14px}.tabs button.on{background:#173B75;color:#fff}.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px}.tiles .card{margin:0;text-align:center}.tiles b{display:block;font-size:1.3rem;color:#FF8A24}.admin{padding-bottom:30px}
 #bell{position:fixed;top:8px;left:8px;width:auto;margin:0;padding:8px 12px;z-index:1600;background:#FF8A24;color:#fff;box-shadow:0 4px 14px #0003;font-size:.85rem}
+body:has(#work:not([hidden]) #map) section[data-page=home]:not([hidden]){margin:0}
+body:has(section[data-page=home]:not([hidden]) #work:not([hidden]) #chip) header{display:none}
+#work #map{position:fixed;top:0;bottom:64px;left:0;right:0;max-width:430px;margin:auto;height:auto!important;border-radius:0}
+#chip{position:fixed;top:8px;right:max(8px,calc(50% - 207px));z-index:1100;background:#fff;color:#173B75;padding:8px 14px;border-radius:16px;box-shadow:0 4px 14px #0003;text-align:center}
+#sheet{position:fixed;bottom:72px;left:0;right:0;max-width:430px;margin:auto;z-index:1100;max-height:65vh;overflow:auto;padding:0 10px;pointer-events:none}
+#sheet>*{pointer-events:auto}#sheet .card{margin:8px 0}#online small{color:#fff;opacity:.9}#online:not(.go) small{color:#fff}#online{font-size:1.1rem;padding:14px;box-shadow:0 6px 20px #0004}
 .go{background:#FF8A24;box-shadow:none}nav{background:#fff;bottom:0;left:0;right:0;border-radius:0;box-shadow:0 -1px 8px #0002;max-width:430px}
 nav button{color:#8894ad;opacity:1}nav button.on{background:none;color:#FF8A24}header{display:none}#order{margin:0!important}#from{display:none}#order .map{height:44vh}
 #order>.card{margin:-30px 0 0!important;border-top:4px solid #FF8A24!important}
