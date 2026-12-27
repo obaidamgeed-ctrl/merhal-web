@@ -58,7 +58,7 @@ nav button{font-size:.8rem;padding:6px;opacity:.75}nav button.on{opacity:1;backg
 #login input{background:#fff}#login .go{margin-top:22px}
 .radar{animation:p 1.6s infinite}.radar .ic{width:60px;height:60px}
 .stats .card h2{color:#FF8A24;font-size:1.35rem}
-.pl{font:600 11px sans-serif;padding:1px 5px}#map:not(.near) .pl{display:none}.found button{display:block;width:100%;text-align:right;margin:4px 0}
+.pl{font:600 11px sans-serif;padding:1px 5px}#map:not(.near) .pl{display:none}.poi{position:relative;direction:rtl}.poi i{display:grid;place-items:center;width:30px;height:30px;box-sizing:border-box;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px #0004;font-style:normal;font-size:14px}.poi span{position:absolute;right:34px;top:4px;white-space:nowrap;font-weight:700;font-size:13px;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}.found button{display:block;width:100%;text-align:right;margin:4px 0}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;position:sticky;top:0;background:#f4f7fd;z-index:1200}.tabs button{width:auto;flex:0 0 auto;margin:0;padding:8px 14px}.tabs button.on{background:#173B75;color:#fff}.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px}.tiles .card{margin:0;text-align:center}.tiles b{display:block;font-size:1.3rem;color:#FF8A24}.admin{padding-bottom:30px}
 #bell{position:fixed;top:8px;left:8px;width:auto;margin:0;padding:8px 12px;z-index:1600;background:#FF8A24;color:#fff;box-shadow:0 4px 14px #0003;font-size:.85rem}
 body:has(#work:not([hidden]) #map) section[data-page=home]:not([hidden]){margin:0}
@@ -76,7 +76,7 @@ body:has(section[data-page=home]:not([hidden]) #work:not([hidden]) #chip) header
 <section data-a="drivers" hidden><div class="card"><input id="qdriver" placeholder="🔍 اسم السائق أو رقمه"></div><div id="drivers"></div></section>
 <section data-a="apps" hidden><div id="apps"></div></section>
 <section data-a="msgs" hidden><div class="card"><h2>🔔 إرسال إشعار</h2><p>لمنو ترسل؟</p><div class="row"><button data-to-msg="rider" class="go">الركاب</button><button data-to-msg="driver">السواق</button><button data-to-msg="all">الكل</button></div><input id="mtitle" placeholder="العنوان (مثلاً: عرض اليوم)" maxlength="60"><input id="mbody" placeholder="نص الإشعار" maxlength="200"><button class="go" id="msend">إرسال</button><small>يوصل بس للي مفعّل الإشعارات بموبايله</small></div><div id="msgs"></div></section>
-<section data-a="places" hidden><div class="card"><h2>📍 أسماء الأماكن</h2><p>المس مكان على الخريطة، اكتب اسمه، واضغط حفظ</p><div id="map" class="map"></div><button id="myloc">موقعي الحالي</button><input id="pname" placeholder="اسم المكان (مثلاً: جسر الورار)" maxlength="60"><button class="go" id="addplace">حفظ المكان</button><div id="places"></div></div></section>
+<section data-a="places" hidden><div class="card"><h2>📍 أسماء الأماكن</h2><p>المس مكان على الخريطة، اكتب اسمه، واضغط حفظ</p><div id="map" class="map"></div><button id="myloc">موقعي الحالي</button><input id="pname" placeholder="اسم المكان (مثلاً: جسر الورار)" maxlength="60"><select id="pkind"></select><button class="go" id="addplace">حفظ المكان</button><div id="places"></div></div></section>
 <section data-a="settings" hidden><div class="card" id="cfg"></div></section>
 <section data-a="staff" hidden><div class="card"><h2>إضافة موظف دعم</h2><p>لازم يكون مسجل رقمه بتطبيق الراكب ومأكده</p><input id="slabel" placeholder="اسم الموظف" maxlength="40"><input id="sphone" type="tel" dir="ltr" placeholder="07XXXXXXXXX"><button class="go" id="addstaff">إضافة</button></div><div id="staff"></div></section>
 </div></div><script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -141,9 +141,11 @@ function freeLayer(m){
    if(l.type==='fill-extrusion'||(l.type==='symbol'&&!/^(label_)?(city|town)/.test(l.id)))gl.setLayoutProperty(l.id,'visibility','none');
    else if(l.type==='symbol')gl.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ar'],['get','name']])}));
   return layer}catch(e){return raster()}}
+const KINDS={mosque:['🕌','#78909c','جامع'],school:['🎓','#5c7a99','مدرسة أو كلية'],hospital:['🏥','#e5484d','مستشفى أو صيدلية'],market:['🛒','#1a8cff','سوق أو محل'],food:['🍽️','#f57c00','مطعم أو كافيه'],hall:['🏛️','#9c5de0','قاعة'],garage:['🚌','#00897b','كراج أو جسر'],gov:['🏢','#455a64','دائرة حكومية'],park:['🌳','#2e9e57','متنزه'],other:['📍','#173B75','غير ذلك']};
+const kindOf=x=>KINDS[x.kind]||KINDS.other;
 function drawPlaces(m,list){
  if(!m)return;const h=JSON.stringify(list);if(m.ph===h)return;m.ph=h;if(m.pl)m.pl.remove();m.pl=L.layerGroup().addTo(m);
- list.forEach(x=>L.circleMarker([x.lat,x.lng],{radius:4,color:'#173B75',fillOpacity:1,interactive:false}).bindTooltip(esc(x.name),{permanent:true,direction:'top',className:'pl'}).addTo(m.pl));}
+ list.forEach(x=>{const k=kindOf(x);L.marker([x.lat,x.lng],{interactive:false,icon:L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],html:`<div class="poi"><i style="background:${k[1]}">${k[0]}</i><span class="pl" style="color:${k[1]}">${esc(x.name)}</span></div>`})}).addTo(m.pl)})}
 function makeMap(){if(!window.L)return null;const m=L.map('map',{attributionControl:true}).setView([33.425,43.3],13);baseLayer(m);const z=()=>m.getContainer().classList.toggle('near',m.getZoom()>=13);m.on('zoomend',z);z();return m}
 const svg=p=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const I={wallet:svg('<path d="M3 6h16a2 2 0 012 2v10H5a2 2 0 01-2-2zM16 13h2"/>'),home:svg('<path d="M3 11l9-8 9 8M5 10v10h14V10"/>'),trips:svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),me:svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>'),earn:svg('<path d="M3 6h16a2 2 0 012 2v10H5a2 2 0 01-2-2zM16 13h2"/>'),car:svg('<path d="M3 16v-4l2-5h14l2 5v4zM3 12h18M6 16v3M18 16v3"/><path d="M7 14h.01M17 14h.01"/>')};
@@ -255,9 +257,10 @@ let amap,spot,mark;
 function setSpot(lat,lng){spot={lat,lng};if(mark)mark.remove();mark=dot([lat,lng],amap)}
 function initMap(){amap=makeMap();if(!amap)return;amap.on('click',e=>{const p=e.latlng.wrap();setSpot(p.lat,p.lng)})}
 async function places(){
+ if(!$('pkind').options.length)$('pkind').innerHTML=Object.entries(KINDS).map(([k,v])=>`<option value="${k}">${v[0]} ${v[2]}</option>`).join('');
  if(!amap)initMap();if(amap)amap.invalidateSize();
  const list=must(await db.from('places').select().order('name'));
- put('places',list.map(x=>`<div class="line"><span>${esc(x.name)}</span><button data-delplace="${x.id}" style="width:auto">حذف</button></div>`).join(''));
+ put('places',list.map(x=>`<div class="line"><span>${kindOf(x)[0]} ${esc(x.name)}</span><button data-delplace="${x.id}" style="width:auto">حذف</button></div>`).join(''));
  drawPlaces(amap,list);
 }
 async function settings(){
@@ -284,7 +287,7 @@ document.addEventListener('click',async e=>{
   done(res,'انحفظ ✓');
  }
  if(id=='myloc'){navigator.geolocation.getCurrentPosition(p=>{setSpot(p.coords.latitude,p.coords.longitude);amap.setView([spot.lat,spot.lng],17)},()=>say('اسمح بالموقع'),{enableHighAccuracy:true,timeout:15000})}
- if(id=='addplace'){const name=$('pname').value.trim();if(!spot)return say('المس المكان على الخريطة أول');if(name.length<2)return say('اكتب اسم المكان');const res=await db.from('places').insert({name,lat:spot.lat,lng:spot.lng}).select();done(res,'انحفظ ✓');if(!res.error){$('pname').value='';spot=null;mark.remove();refresh()}}
+ if(id=='addplace'){const name=$('pname').value.trim();if(!spot)return say('المس المكان على الخريطة أول');if(name.length<2)return say('اكتب اسم المكان');const res=await db.from('places').insert({name,kind:$('pkind').value,lat:spot.lat,lng:spot.lng}).select();done(res,'انحفظ ✓');if(!res.error){$('pname').value='';spot=null;mark.remove();refresh()}}
  if(d.delplace){if(!confirm('حذف المكان؟'))return;done(await db.from('places').delete().eq('id',d.delplace).select(),'انحذف');refresh()}
  if(d.wallet){const i=$('w_'+d.wallet),n=Math.round(+i.value);if(!n)return say('اكتب المبلغ');if(!confirm((n>0?'إضافة ':'خصم ')+money(Math.abs(n))+' لمحفظة '+d.phone+'؟'))return;b.disabled=true;i.value='';await act('wallet_top_up',{p_phone:d.phone,p_amount:n},'تم ✓');b.disabled=false}
  if(d.bonus){const i=$(d.src),n=Math.round(+i.value);if(!(n>0))return say('اكتب مبلغ الحافز بالخانة أول');if(!confirm('حافز '+money(n)+'؟'))return;b.disabled=true;i.value='';await act('give_bonus',{p_user:d.bonus,p_amount:n,p_driver:!!d.driver},'وصل الحافز 🎁');b.disabled=false}

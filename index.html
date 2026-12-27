@@ -58,7 +58,7 @@ nav button{font-size:.8rem;padding:6px;opacity:.75}nav button.on{opacity:1;backg
 #login input{background:#fff}#login .go{margin-top:22px}
 .radar{animation:p 1.6s infinite}.radar .ic{width:60px;height:60px}
 .stats .card h2{color:#FF8A24;font-size:1.35rem}
-.pl{font:600 11px sans-serif;padding:1px 5px}#map:not(.near) .pl{display:none}.found button{display:block;width:100%;text-align:right;margin:4px 0}
+.pl{font:600 11px sans-serif;padding:1px 5px}#map:not(.near) .pl{display:none}.poi{position:relative;direction:rtl}.poi i{display:grid;place-items:center;width:30px;height:30px;box-sizing:border-box;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px #0004;font-style:normal;font-size:14px}.poi span{position:absolute;right:34px;top:4px;white-space:nowrap;font-weight:700;font-size:13px;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}.found button{display:block;width:100%;text-align:right;margin:4px 0}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;position:sticky;top:0;background:#f4f7fd;z-index:1200}.tabs button{width:auto;flex:0 0 auto;margin:0;padding:8px 14px}.tabs button.on{background:#173B75;color:#fff}.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px}.tiles .card{margin:0;text-align:center}.tiles b{display:block;font-size:1.3rem;color:#FF8A24}.admin{padding-bottom:30px}
 #bell{position:fixed;top:8px;left:8px;width:auto;margin:0;padding:8px 12px;z-index:1600;background:#FF8A24;color:#fff;box-shadow:0 4px 14px #0003;font-size:.85rem}
 body:has(#work:not([hidden]) #map) section[data-page=home]:not([hidden]){margin:0}
@@ -189,9 +189,11 @@ function freeLayer(m){
    if(l.type==='fill-extrusion'||(l.type==='symbol'&&!/^(label_)?(city|town)/.test(l.id)))gl.setLayoutProperty(l.id,'visibility','none');
    else if(l.type==='symbol')gl.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ar'],['get','name']])}));
   return layer}catch(e){return raster()}}
+const KINDS={mosque:['🕌','#78909c','جامع'],school:['🎓','#5c7a99','مدرسة أو كلية'],hospital:['🏥','#e5484d','مستشفى أو صيدلية'],market:['🛒','#1a8cff','سوق أو محل'],food:['🍽️','#f57c00','مطعم أو كافيه'],hall:['🏛️','#9c5de0','قاعة'],garage:['🚌','#00897b','كراج أو جسر'],gov:['🏢','#455a64','دائرة حكومية'],park:['🌳','#2e9e57','متنزه'],other:['📍','#173B75','غير ذلك']};
+const kindOf=x=>KINDS[x.kind]||KINDS.other;
 function drawPlaces(m,list){
  if(!m)return;const h=JSON.stringify(list);if(m.ph===h)return;m.ph=h;if(m.pl)m.pl.remove();m.pl=L.layerGroup().addTo(m);
- list.forEach(x=>L.circleMarker([x.lat,x.lng],{radius:4,color:'#173B75',fillOpacity:1,interactive:false}).bindTooltip(esc(x.name),{permanent:true,direction:'top',className:'pl'}).addTo(m.pl));}
+ list.forEach(x=>{const k=kindOf(x);L.marker([x.lat,x.lng],{interactive:false,icon:L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],html:`<div class="poi"><i style="background:${k[1]}">${k[0]}</i><span class="pl" style="color:${k[1]}">${esc(x.name)}</span></div>`})}).addTo(m.pl)})}
 function makeMap(){if(!window.L)return null;const m=L.map('map',{attributionControl:true}).setView([33.425,43.3],13);baseLayer(m);const z=()=>m.getContainer().classList.toggle('near',m.getZoom()>=13);m.on('zoomend',z);z();return m}
 const svg=p=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const I={wallet:svg('<path d="M3 6h16a2 2 0 012 2v10H5a2 2 0 01-2-2zM16 13h2"/>'),home:svg('<path d="M3 11l9-8 9 8M5 10v10h14V10"/>'),trips:svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),me:svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>'),earn:svg('<path d="M3 6h16a2 2 0 012 2v10H5a2 2 0 01-2-2zM16 13h2"/>'),car:svg('<path d="M3 16v-4l2-5h14l2 5v4zM3 12h18M6 16v3M18 16v3"/><path d="M7 14h.01M17 14h.01"/>')};
@@ -262,8 +264,8 @@ function search(){
  const q=norm($('find').value.trim());
  const mine=q?'':[['home','🏠','المنزل'],['work','💼','العمل']].map(([k,i,n])=>saved[k]?row(`data-saved="${k}"`,i,n):row(`data-add="${k}"`,i,'أضف '+n)).join('');
  const list=places.filter(x=>!q||norm(x.name).includes(q)).slice(0,8);
- put('found',mine+(list.map(x=>row(`data-place="${x.id}"`,'📍',esc(x.name))).join('')||(q?'<p>ماكو هيج اسم، حدده على الخريطة</p>':'')));
- put('quick',places.slice(0,6).map(x=>`<button data-place="${x.id}">${esc(x.name)}</button>`).join(''));
+ put('found',mine+(list.map(x=>row(`data-place="${x.id}"`,kindOf(x)[0],esc(x.name))).join('')||(q?'<p>ماكو هيج اسم، حدده على الخريطة</p>':'')));
+ put('quick',places.slice(0,6).map(x=>`<button data-place="${x.id}">${kindOf(x)[0]} ${esc(x.name)}</button>`).join(''));
 }
 document.addEventListener('input',e=>{if(e.target.id=='find')search()});
 async function square(file){const im=await createImageBitmap(file),m=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=400;c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,400,400);return new Promise(r=>c.toBlob(r,'image/jpeg',.82))}
