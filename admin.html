@@ -141,12 +141,34 @@ function freeLayer(m){
    if(l.type==='fill-extrusion'||(l.type==='symbol'&&!/^(label_)?(city|town)/.test(l.id)))gl.setLayoutProperty(l.id,'visibility','none');
    else if(l.type==='symbol')gl.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ar'],['get','name']])}));
   return layer}catch(e){return raster()}}
+const GK='AIzaSyAciuzCbV7rcxol8EqHZAxDqWSm_zbCvGU'; /* Maps Demo Key: testing only */
+let gp=null,gdead=false;const gfails=new Set();
+window.gm_authFailure=()=>{gdead=true;gfails.forEach(f=>f())};
+function loadGoogle(){return gp||(gp=new Promise((ok,no)=>{
+ if(window.google&&google.maps&&google.maps.Map)return ok();
+ window.gReady=ok;const sc=document.createElement('script');sc.onerror=no;
+ sc.src=`https://maps.googleapis.com/maps/api/js?key=${GK}&language=ar&region=IQ&loading=async&callback=gReady`;
+ document.head.append(sc);setTimeout(no,8000)}))}
+function mapLayer(m){
+ if(gdead)return baseLayer(m);
+ loadGoogle().then(()=>{
+  if(gdead)return baseLayer(m);
+  const d=document.createElement('div');d.dir='ltr';d.style.cssText='position:absolute;top:0;left:0;right:0;bottom:0;z-index:0;pointer-events:none';
+  m.getContainer().prepend(d);
+  const pos=()=>{const c=m.getCenter();return{center:{lat:c.lat,lng:c.lng},zoom:m.getZoom()}};
+  const g=new google.maps.Map(d,{...pos(),disableDefaultUI:true,clickableIcons:false,gestureHandling:'none',keyboardShortcuts:false,isFractionalZoomEnabled:true});
+  let done=false,timer;const sync=()=>g.moveCamera(pos());
+  const fail=()=>{if(done)return;done=true;gfails.delete(fail);clearInterval(timer);m.off('move zoom zoomend resize',sync);d.remove();baseLayer(m)};
+  gfails.add(fail);m.on('move zoom zoomend resize',sync);
+  let n=0,loaded=false;google.maps.event.addListenerOnce(g,'tilesloaded',()=>loaded=true);
+  timer=setInterval(()=>{if(d.querySelector('.gm-err-container')||(!loaded&&++n>8&&d.offsetWidth))fail()},1000);
+ }).catch(()=>{gdead=true;baseLayer(m)})}
 const KINDS={mosque:['🕌','#78909c','جامع'],school:['🎓','#5c7a99','مدرسة أو كلية'],hospital:['🏥','#e5484d','مستشفى أو صيدلية'],market:['🛒','#1a8cff','سوق أو محل'],food:['🍽️','#f57c00','مطعم أو كافيه'],hall:['🏛️','#9c5de0','قاعة'],garage:['🚌','#00897b','كراج أو جسر'],gov:['🏢','#455a64','دائرة حكومية'],park:['🌳','#2e9e57','متنزه'],other:['📍','#173B75','غير ذلك']};
 const kindOf=x=>KINDS[x.kind]||KINDS.other;
 function drawPlaces(m,list){
  if(!m)return;const h=JSON.stringify(list);if(m.ph===h)return;m.ph=h;if(m.pl)m.pl.remove();m.pl=L.layerGroup().addTo(m);
  list.forEach(x=>{const k=kindOf(x);L.marker([x.lat,x.lng],{interactive:false,icon:L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],html:`<div class="poi"><i style="background:${k[1]}">${k[0]}</i><span class="pl" style="color:${k[1]}">${esc(x.name)}</span></div>`})}).addTo(m.pl)})}
-function makeMap(){if(!window.L)return null;const m=L.map('map',{attributionControl:true}).setView([33.425,43.3],13);baseLayer(m);const z=()=>m.getContainer().classList.toggle('near',m.getZoom()>=13);m.on('zoomend',z);z();return m}
+function makeMap(){if(!window.L)return null;const m=L.map('map',{attributionControl:true}).setView([33.425,43.3],13);mapLayer(m);const z=()=>m.getContainer().classList.toggle('near',m.getZoom()>=13);m.on('zoomend',z);z();return m}
 const svg=p=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const I={wallet:svg('<path d="M3 6h16a2 2 0 012 2v10H5a2 2 0 01-2-2zM16 13h2"/>'),home:svg('<path d="M3 11l9-8 9 8M5 10v10h14V10"/>'),trips:svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),me:svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>'),earn:svg('<path d="M3 6h16a2 2 0 012 2v10H5a2 2 0 01-2-2zM16 13h2"/>'),car:svg('<path d="M3 16v-4l2-5h14l2 5v4zM3 12h18M6 16v3M18 16v3"/><path d="M7 14h.01M17 14h.01"/>')};
 document.querySelectorAll('nav button').forEach(b=>b.querySelector('i').innerHTML=I[b.dataset.tab]);
