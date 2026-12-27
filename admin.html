@@ -57,7 +57,7 @@ nav button{font-size:.8rem;padding:6px;opacity:.75}nav button.on{opacity:1;backg
 #login input{background:#fff}#login .go{margin-top:22px}
 .radar{animation:p 1.6s infinite}.radar .ic{width:60px;height:60px}
 .stats .card h2{color:#FF8A24;font-size:1.35rem}
-</style></head><body><div id="msg" role="alert" hidden></div><div class="app"><header>إدارة مرحال</header><div id="gate" class="card">جاري التحميل...</div><div id="panel" hidden><div class="card" id="cfg"></div><div class="card" id="adddrv"></div><div id="drivers"></div><div id="rides"></div></div></div><script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+</style></head><body><div id="msg" role="alert" hidden></div><div class="app"><header>إدارة مرحال</header><div id="gate" class="card">جاري التحميل...</div><div id="panel" hidden><div class="card" id="cfg"></div><div id="apps"></div><div id="drivers"></div><div id="rides"></div></div></div><script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -93,14 +93,15 @@ async function refresh(){
   const a=await db.from('admins').select().eq('id',me);if(a.error)throw a.error;
   if(!a.data.length){put('gate',`<h2>هذا الجهاز مو مدير بعد</h2><p>دز هذا الرمز للتفعيل:</p><code>${me}</code>`);return}
   $('gate').hidden=true;$('panel').hidden=false;
-  const [t,c,d,r]=await Promise.all([db.from('vehicle_types').select().order('sort'),db.from('settings').select().eq('id',1),db.from('drivers').select().order('name'),db.from('rides').select().order('id',{ascending:false}).limit(100)]);
-  for(const x of [t,c,d,r])if(x.error)throw x.error;
+  const [t,c,d,r,p]=await Promise.all([db.from('vehicle_types').select().order('sort'),db.from('settings').select().eq('id',1),db.from('drivers').select().order('name'),db.from('rides').select().order('id',{ascending:false}).limit(100),db.from('applications').select().eq('status','pending').order('created_at')]);
+  
+  for(const x of [t,c,d,r,p])if(x.error)throw x.error;
   types=t.data;
   if(!built){built=true;const s=c.data[0];
    put('cfg',`<h2>الإعدادات</h2><label>نسبة الأجرة %<input id="commission" type="number" min="0" max="50" value="${s.commission}"></label><label>رقم الدعم<input id="support" dir="ltr" value="${esc(s.support_phone)}"></label><label>رقم الشرطة<input id="police" dir="ltr" value="${esc(s.police_phone)}"></label><h2 style="margin-top:14px">الأسعار (دينار)</h2>${types.map(v=>`<p><b>${esc(v.name)}</b></p><div class="row"><label><small>فتح العداد</small><input id="base_${v.key}" type="number" min="0" value="${v.base}"></label><label><small>سعر الكيلومتر</small><input id="km_${v.key}" type="number" min="1" value="${v.per_km}"></label></div>`).join('')}<button class="go" id="savecfg">حفظ</button>`);
-   put('adddrv',`<h2>تفعيل سائق</h2><input id="did" dir="ltr" placeholder="رمز السائق"><input id="dname" placeholder="اسم السائق"><select id="dveh">${options('taxi')}</select><button class="go" id="add">تفعيل / تحديث</button>`);
   }
-  put('drivers',`<div class="card"><h2>السواق (${d.data.length})</h2>${d.data.map(x=>`<div class="line"><span>${esc(x.name)}</span><b>${esc((types.find(v=>v.key==x.vehicle)||{}).name)}</b></div>`).join('')}</div>`);
+  put('apps',`<div class="card"><h2>طلبات السواق (${p.data.length})</h2></div>`+p.data.map(x=>`<div class="card"><b>${esc(x.name)}</b><p dir="ltr">${esc(x.phone)}</p><p>${esc(x.car)} - ${esc((types.find(v=>v.key==x.vehicle)||{}).name)}</p><button data-docs="${x.id}">عرض المستمسكات</button><div id="docs_${x.id}"></div><div class="row"><button class="go" data-ok="${x.id}">قبول</button><button data-no="${x.id}">رفض</button></div></div>`).join(''));
+  put('drivers',`<div class="card"><h2>السواق (${d.data.length})</h2></div>`+d.data.map(x=>`<div class="card"><b>${esc(x.name)}</b> <span dir="ltr">${esc(x.phone)}</span><p>${esc((types.find(v=>v.key==x.vehicle)||{}).name)} - الرصيد: <b>${money(x.balance)}</b>${x.active?'':' - موقوف'}</p><small dir="ltr">${x.id}</small><input type="number" id="amt_${x.id}" placeholder="مبلغ الشحن (دينار)"><div class="row"><button class="go" data-top="${x.id}">إضافة رصيد</button><button data-active="${x.id}" data-to="${x.active?0:1}">${x.active?'إيقاف':'تفعيل'}</button></div></div>`).join(''));
   const done=r.data.filter(x=>x.status=='done');
   put('rides',`<div class="card"><h2>الرحلات</h2><p>مكتملة: ${done.length} - عمولتك: ${money(done.reduce((s,x)=>s+(x.commission||0),0))}</p><small>آخر 100 رحلة</small></div>`+r.data.map(x=>`<div class="card"><b>رحلة #${x.id}</b> - ${st[x.status]}<p><small>${new Date(x.created_at).toLocaleString('ar-IQ')}</small></p><p>الزبون: ${esc(x.rider_name)} <span dir="ltr">${esc(x.rider_phone)}</span></p><p>السائق: ${esc(x.driver_name||'—')} <span dir="ltr">${esc(x.driver_phone)}</span></p><p>${esc(x.driver_car)}</p><p>${esc(x.pickup)} ← ${esc(x.destination)}</p><p>${esc(x.car_type)} - ${x.distance_km??'?'} كم - ${money(x.price)} - العمولة ${money(x.commission||0)}</p></div>`).join(''));
  }catch(e){say('صار خطأ: '+e.message)}finally{busy=false}
@@ -113,10 +114,11 @@ document.addEventListener('click',async e=>{
   for(const v of types){if(res.error)break;res=await db.from('vehicle_types').update({base:+$('base_'+v.key).value,per_km:+$('km_'+v.key).value}).eq('key',v.key).select()}
   done(res,'انحفظ ✓');
  }
- if(id=='add'){
-  const did=$('did').value.trim(),name=$('dname').value.trim();if(!did||!name)return say('اكتب الرمز والاسم');
-  done(await db.from('drivers').upsert({id:did,name,vehicle:$('dveh').value}).select(),'تم التفعيل ✓');refresh();
- }
+ const d=e.target.dataset;
+ if(d.docs){const box=$('docs_'+d.docs),names=['photo','nationality','license','registration','registration_back','front','back','right','left'];const {data,error}=await db.storage.from('driver-docs').createSignedUrls(names.map(n=>`${d.docs}/${n}.jpg`),600);if(error)return say(error.message);const label=['الشخصية','الجنسية','إجازة السوق','السنوية وجه','السنوية ظهر','أمام','خلف','يمين','يسار'];box.innerHTML=data.map((u,i)=>u.signedUrl?`<p>${label[i]}</p><a href="${esc(u.signedUrl)}" target="_blank" rel="noopener"><img src="${esc(u.signedUrl)}" alt="${label[i]}" style="width:100%;border-radius:12px"></a>`:'').join('')}
+ if(d.ok||d.no){let note='';if(d.no){note=prompt('سبب الرفض؟');if(note===null)return}const {error}=await db.rpc('review_application',{p_id:d.ok||d.no,p_approve:!!d.ok,p_note:note});say(error?error.message:'تم ✓');refresh()}
+ if(d.top){const n=Math.round(+$('amt_'+d.top).value);if(!n)return say('اكتب المبلغ');if(!confirm('إضافة '+money(n)+'؟'))return;e.target.disabled=true;const {error}=await db.rpc('top_up',{p_driver:d.top,p_amount:n,p_note:''});e.target.disabled=false;say(error?error.message:'تم الشحن ✓');if(!error)$('amt_'+d.top).value='';$('drivers').dataset.h='';refresh()}
+ if(d.active){done(await db.from('drivers').update({active:d.to=='1'}).eq('id',d.active).select(),'تم ✓');refresh()}
 });
 start();
 </script></body></html>
