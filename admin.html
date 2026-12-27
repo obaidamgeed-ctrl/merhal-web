@@ -193,7 +193,7 @@ async function rides(){
 async function drivers(){
  const q=$('qdriver').value.trim();
  const list=must(await db.from('drivers').select().order('name')).filter(x=>!q||(x.name+' '+x.phone).includes(q));
- put('drivers',`<div class="card"><h2>السواق (${list.length})</h2></div>`+list.map(x=>`<div class="card"><b>${esc(x.name)}</b> <span dir="ltr">${esc(x.phone)}</span><p>${esc(vname(x.vehicle))} - الرصيد: <b>${money(x.balance)}</b>${x.active?'':' - موقوف'}</p><input type="number" id="amt_${x.id}" placeholder="المبلغ (بالسالب للخصم)"><div class="row"><button class="go" data-top="${x.id}">تعديل الرصيد</button><button data-active="${x.id}" data-to="${x.active?0:1}">${x.active?'إيقاف':'تفعيل'}</button></div><button data-bonus="${x.id}" data-src="amt_${x.id}" data-driver="1">🎁 إضافة كحافز</button></div>`).join(''));
+ put('drivers',`<div class="card"><h2>السواق (${list.length})</h2></div>`+list.map(x=>`<div class="card"><b>${esc(x.name)}</b> <span dir="ltr">${esc(x.phone)}</span><p>${esc(vname(x.vehicle))} - الرصيد: <b>${money(x.balance)}</b>${x.active?'':' - موقوف'} - ${x.online?'🟢 متواجد':'⚪ مغلق'}</p><input type="number" id="amt_${x.id}" placeholder="المبلغ (بالسالب للخصم)"><div class="row"><button class="go" data-top="${x.id}">تعديل الرصيد</button><button data-active="${x.id}" data-to="${x.active?0:1}">${x.active?'إيقاف':'تفعيل'}</button></div><button data-bonus="${x.id}" data-src="amt_${x.id}" data-driver="1">🎁 إضافة كحافز</button></div>`).join(''));
 }
 async function apps(){
  const list=must(await db.from('applications').select().eq('status','pending').order('created_at'));

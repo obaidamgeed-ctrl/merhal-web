@@ -203,9 +203,9 @@ function ring(waiting){
  box.querySelector('button').onclick=()=>{waiting.forEach(r=>hushed.add(r.id));ring([]);go('home')};
  document.body.appendChild(box);beep();ringing=setInterval(beep,2000);
 }
-let user=load('merhal_driver'),online=true,map,marks=[],shown='',skip=[],period=1;
+let user=load('merhal_driver'),online=false,map,marks=[],shown='',skip=[],period=1;
 function enter(){$('login').hidden=true;if(map)setTimeout(()=>map.invalidateSize(),50);put('profile',`<h2>حسابي</h2><p>${esc(user.name)}</p><p dir="ltr">${esc(user.phone)}</p><p>${esc(user.car)} - ${esc(user.plate)}</p><button id="out">تعديل المعلومات</button>`)}
-function drawOnline(){$('online').textContent=online?'🟢 متصل - جاهز لاستقبال الطلبات':'⚪ غير متصل - اضغط للاتصال';$('online').className=online?'go':''}
+function drawOnline(){$('online').innerHTML=online?'🟢 أنت متواجد وتستقبل الطلبات<br><small>اضغط للإغلاق ⛔</small>':'⚪ أنت مغلق<br><small>اضغط للتشغيل ▶️</small>';$('online').className=online?'':'go';$('online').style.cssText=online?'background:#1e8e4e;color:#fff':''}
 function mark(list){if(!map)return;const pts=list.filter(r=>r.pickup_lat!=null&&r.pickup_lng!=null),key=pts.map(r=>r.id).join();if(key==shown)return;shown=key;marks.forEach(m=>m.remove());marks=pts.map(r=>dot([r.pickup_lat,r.pickup_lng],map));if(pts.length){map.invalidateSize();map.fitBounds(pts.map(r=>[r.pickup_lat,r.pickup_lng]),{maxZoom:16,padding:[30,30]})}}
 const to=r=>r.status=='accepted'&&r.dest_lat!=null?`<a class="call" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${+r.dest_lat},${+r.dest_lng}">🏁 الطريق إلى الوجهة</a>`:'';
 const nav=r=>r.pickup_lat!=null?`<a class="call" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${+r.pickup_lat},${+r.pickup_lng}">🧭 الطريق إلى الراكب</a>`:'';
@@ -217,7 +217,7 @@ async function refresh(){
   const d=await db.from('drivers').select().eq('id',me);if(d.error)throw d.error;
   const ok=d.data.length>0;$('pending').hidden=ok;const was=$('work').hidden;$('work').hidden=!ok;
   if(!ok){await application();return}
-  const acc=d.data[0];if(acc.online!==online)await db.rpc('set_online',{p_online:online});const c0=await db.from('settings').select().eq('id',1);if(c0.data)cfg=c0.data[0]||{};
+  const acc=d.data[0];if(online!==!!acc.online){online=!!acc.online;drawOnline()}const c0=await db.from('settings').select().eq('id',1);if(c0.data)cfg=c0.data[0]||{};
   const lg=await db.from('ledger').select().eq('driver_id',me).order('id',{ascending:false}).limit(30);if(lg.error)throw lg.error;
   put('wallet',`<div class="card" style="text-align:center"><small>رصيدك</small><h2 style="color:#FF8A24">${money(acc.balance)}</h2>${acc.active?'':'<p>حسابك موقوف، تواصل ويا الدعم</p>'}${acc.balance<=0?'<p>اشحن رصيدك حتى تستلم طلبات</p>':''}${topup()}</div>`);
   put('ledger',`<div class="card"><h2>حركة الرصيد</h2>${lg.data.map(x=>`<div class="line"><span>${esc(x.reason)}${x.ride_id?' #'+x.ride_id:''}</span><b dir="ltr">${money(x.amount)}</b></div>`).join('')||'ماكو حركات'}</div>`);
@@ -230,7 +230,7 @@ async function refresh(){
   share(current[0]&&current[0].id);ring(waiting);
   const list=current.length?current:waiting;mark(list);
   const ids=waiting.map(r=>r.id);if(ids.some(i=>i>(window.lastNew||0))){window.lastNew=Math.max(...ids);beep()}
-  put('list',list.length?list.map(card).join(''):`<div class="card">${online?'ماكو طلبات حالياً.':'أنت غير متصل.'}</div>`);
+  put('list',list.length?list.map(card).join(''):`<div class="card">${online?'ماكو طلبات حالياً.':'أنت مغلق. شغّل التواجد حتى توصلك الطلبات.'}</div>`);
   const done=mine.data.filter(r=>r.status=='done'),day=x=>new Date(x).toDateString(),now=new Date();
   const sum=a=>a.reduce((s,r)=>s+r.price,0),todays=done.filter(r=>day(r.created_at)==now.toDateString());
   $('count').textContent=todays.length;$('today').textContent=money(sum(todays));
@@ -246,7 +246,7 @@ document.addEventListener('click',async e=>{
  if(b.id=='out'){for(const k of ['name','phone','car','plate'])$(k).value=user[k];$('login').hidden=false;go('home')}
  if(d.tab)go(d.tab);
  if(b.id=='send')send(b);
- if(b.id=='online'){online=!online;drawOnline();await db.rpc('set_online',{p_online:online});if(!online)ring([]);refresh()}
+ if(b.id=='online'){const want=!online;b.disabled=true;const {error}=await db.rpc('set_online',{p_online:want});b.disabled=false;if(error)return say(error.message);online=want;drawOnline();if(!online)ring([]);say(online?'أنت هسه متواجد ✓':'تم الإغلاق، ما توصلك طلبات');refresh()}
  if(d.period){period=+d.period;refresh()}
  if(d.skip){skip.push(+d.skip);refresh()}
  if(d.take)call('take_ride',{ride:+d.take,d_name:user.name,d_phone:user.phone,d_car:user.car+' - '+user.plate});
