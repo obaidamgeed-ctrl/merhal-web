@@ -1,0 +1,21 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>خطوط شعار مرحال</title><link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Cairo:wght@900&family=Tajawal:wght@900&family=Reem+Kufi:wght@700&family=Aref+Ruqaa:wght@700&family=Marhey:wght@700&family=El+Messiri:wght@700&family=Rakkas&family=Lemonada:wght@700&family=Changa:wght@800&display=swap" rel="stylesheet">
+<style>body{margin:0;padding:12px;background:#e8eef7;color:#173B75;font-family:sans-serif;text-align:center}canvas{width:100%;max-width:520px;border-radius:22px;display:block;margin:6px auto 4px}h3{margin:18px 0 0}</style></head><body>
+<p>اختار رقم الخط الي يعجبك. دوس على الصورة حتى تحفظها.</p><div id="l"></div><script>
+const F=[["Lalezar", 400], ["Cairo", 900], ["Tajawal", 900], ["Reem Kufi", 700], ["Aref Ruqaa", 700], ["Marhey", 700], ["El Messiri", 700], ["Rakkas", 400], ["Lemonada", 700], ["Changa", 800]],N='#173B75',O='#FF8A24',W='#fff';
+function noria(x,cx,cy,r){x.save();x.translate(cx,cy);x.fillStyle=O;for(let k=0;k<8;k++){x.save();x.rotate(k*Math.PI/4);x.fillRect(-r*.17,-r*1.45,r*.34,r*.34);x.restore()}
+x.fillStyle=N;x.beginPath();x.arc(0,0,r,0,7);x.fill();x.strokeStyle=W;x.lineWidth=r*.1;for(let k=0;k<8;k++){const a=k*Math.PI/4;x.beginPath();x.moveTo(0,0);x.lineTo(r*Math.cos(a),r*Math.sin(a));x.stroke()}
+x.lineWidth=r*.32;x.beginPath();x.arc(0,0,r,0,7);x.stroke();x.fillStyle=O;x.beginPath();x.arc(0,0,r*.27,0,7);x.fill();x.restore()}
+function draw(c,f){const x=c.getContext('2d'),text='ـرحال';let s=380;const set=g=>{g.font=f[1]+' '+s+'px "'+f[0]+'"';g.direction='rtl';g.textAlign='left';g.textBaseline='alphabetic'};
+set(x);s=Math.min(380,s*640/x.measureText(text).width);set(x);const w=x.measureText(text).width,r=s*.2,left=(1200-w-r*1.9)/2+20,base=540;
+const t=document.createElement('canvas');t.width=1200;t.height=900;const g=t.getContext('2d');set(g);g.fillStyle=W;g.fillText(text,left,base);
+const d=g.getImageData(0,0,1200,900).data;let min=1200;const ink=(i,j)=>d[(j*1200+i)*4+3]>128;
+for(let j=0;j<900;j+=2)for(let i=0;i<min;i+=2)if(ink(i,j)){min=i;break}
+let top=base,px=min;for(let j=0;j<900&&top==base;j+=2)for(let i=min;i<min+w*.07;i+=2)if(ink(i,j)){top=j;px=i;break}
+x.fillStyle=N;x.fillRect(0,0,1200,900);noria(x,left+w+r*.75,base-r*.55,r);x.drawImage(t,0,0);
+const p=56,py=Math.max(p+30,top-150);x.fillStyle=O;x.beginPath();x.arc(px+18,py,p,Math.PI*.8,Math.PI*.2);x.lineTo(px+18,py+p*1.75);x.fill();x.fillStyle=N;x.beginPath();x.arc(px+18,py,p*.38,0,7);x.fill();
+x.fillStyle=O;for(const[k,q]of[[.35,9],[.7,12]]){const a=py+p*1.75;x.beginPath();x.arc(px+18,a+(top-a)*k,q,0,7);x.fill()}
+x.direction='ltr';x.textAlign='center';x.font='bold 56px sans-serif';x.fillText('M  E  R  H  A  L',600,820)}
+F.forEach((f,n)=>{const h=document.createElement('h3');h.textContent='رقم '+(n+1);const c=document.createElement('canvas');c.width=1200;c.height=900;l.append(h,c);
+c.onclick=()=>c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='merhal-'+(n+1)+'.png';a.click()});
+draw(c,f);document.fonts.load(f[1]+' 200px "'+f[0]+'"','مرحال').then(()=>draw(c,f))});
+</script></body></html>
