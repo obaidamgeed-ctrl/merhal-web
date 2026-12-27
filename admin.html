@@ -1,5 +1,6 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#173B75"><title>إدارة مرحال</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap">
 <style>
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -58,6 +59,8 @@ nav button{font-size:.8rem;padding:6px;opacity:.75}nav button.on{opacity:1;backg
 .radar{animation:p 1.6s infinite}.radar .ic{width:60px;height:60px}
 .stats .card h2{color:#FF8A24;font-size:1.35rem}
 </style></head><body><div id="msg" role="alert" hidden></div><div class="app"><header>إدارة مرحال</header><div id="gate" class="card">جاري التحميل...</div><div id="panel" hidden><div class="card" id="cfg"></div><div id="apps"></div><div id="drivers"></div><div id="rides"></div></div></div><script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -69,7 +72,16 @@ const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const tel=p=>`<a class="call" href="tel:${esc(String(p||'').replace(/[^0-9+]/g,''))}">📞 اتصال ${esc(p)}</a>`;
 const okPhone=p=>/^(\+964|0)7\d{9}$/.test(p);
 let db,me,busy=false,tab='home',last='';
-function makeMap(){if(!window.L)return null;const m=L.map('map',{attributionControl:true}).setView([33.425,43.3],13);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);return m}
+function baseLayer(m){
+ const raster=()=>L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
+ if(!window.maplibregl||!L.maplibreGL)return raster();
+ try{
+  if(!window.rtlSet){window.rtlSet=1;maplibregl.setRTLTextPlugin('https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js',false)}
+  m.setMaxZoom(19);
+  const layer=L.maplibreGL({style:'https://tiles.openfreemap.org/styles/liberty',attribution:'OpenFreeMap © OpenMapTiles © OpenStreetMap'}).addTo(m),gl=layer.getMaplibreMap();
+  gl.on('style.load',()=>gl.getStyle().layers.forEach(l=>{const t=l.layout&&l.layout['text-field'];if(t&&JSON.stringify(t).includes('name'))gl.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ar'],['get','name']])}));
+  return layer}catch(e){return raster()}}
+function makeMap(){if(!window.L)return null;const m=L.map('map',{attributionControl:true}).setView([33.425,43.3],13);baseLayer(m);return m}
 const svg=p=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const I={home:svg('<path d="M3 11l9-8 9 8M5 10v10h14V10"/>'),trips:svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),me:svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>'),earn:svg('<path d="M3 6h16a2 2 0 012 2v10H5a2 2 0 01-2-2zM16 13h2"/>'),car:svg('<path d="M3 16v-4l2-5h14l2 5v4zM3 12h18M6 16v3M18 16v3"/><path d="M7 14h.01M17 14h.01"/>')};
 document.querySelectorAll('nav button').forEach(b=>b.querySelector('i').innerHTML=I[b.dataset.tab]);
