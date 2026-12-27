@@ -68,7 +68,12 @@ body:has(section[data-page=home]:not([hidden]) #work:not([hidden]) #chip) header
 #sheet{position:fixed;bottom:72px;left:0;right:0;max-width:430px;margin:auto;z-index:1100;max-height:65vh;overflow:auto;padding:0 10px;pointer-events:none}
 #sheet>*{pointer-events:auto}#sheet .card{margin:8px 0}#online small{color:#fff;opacity:.9}#online:not(.go) small{color:#fff}#online{font-size:1.1rem;padding:14px;box-shadow:0 6px 20px #0004}
 .go{background:#FF8A24;box-shadow:none}nav{background:#fff;bottom:0;left:0;right:0;border-radius:0;box-shadow:0 -1px 8px #0002;max-width:430px}
-nav button{color:#8894ad;opacity:1}nav button.on{background:none;color:#FF8A24}.pic{width:96px;height:96px;border-radius:50%;margin:8px auto;background:#e4eaf5 center/cover no-repeat;display:grid;place-items:center;border:3px solid #FF8A24}.pic:not(.has)::after{content:'👤';font-size:44px}.app header{display:none}nav{display:none}body:has(section[data-page=home][hidden]) #bell{display:none}
+nav button{color:#8894ad;opacity:1}nav button.on{background:none;color:#FF8A24}.pic{width:96px;height:96px;border-radius:50%;margin:8px auto;background:#e4eaf5 center/cover no-repeat;display:grid;place-items:center;border:3px solid #FF8A24}.pic:not(.has)::after{content:'👤';font-size:44px}.dh{margin:18px 0 2px}.dc{margin:0 0 10px;color:#6b7690;font-size:.9rem}
+.docs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}.doc{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:112px;margin:0;padding:8px;box-sizing:border-box;border:2px dashed #c3cde0;border-radius:16px;background:#f4f7fd center/cover no-repeat;text-align:center;cursor:pointer;overflow:hidden}
+.doc.wide{grid-column:1/-1}.doc input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;padding:0;cursor:pointer}.doc i{font-style:normal;font-size:26px}.doc span{font-weight:700;font-size:.85rem;pointer-events:none}
+.doc.ok{border:2px solid #2e9e57}.doc.ok i{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#2e9e57;color:#fff;font-size:18px}.doc.ok span{background:#fffd;border-radius:8px;padding:2px 8px}
+body:has(#send) #bell{display:none}.full p a,.full small a{color:#ffb066}
+.app header{display:none}nav{display:none}body:has(section[data-page=home][hidden]) #bell{display:none}
 #work #map{bottom:0}
 #ava{position:fixed;top:10px;right:max(10px,calc(50% - 205px));width:58px;height:58px;padding:0;margin:0;border-radius:50%;z-index:1100;background:#fff;box-shadow:0 4px 14px #0003;border:0}
 #ava .pic{width:54px;height:54px;margin:2px;border-width:2px}#ava .pic::after{font-size:26px!important}
@@ -268,8 +273,11 @@ async function application(){
  const a=await db.from('applications').select().eq('id',me);if(a.error)throw a.error;const x=a.data[0];
  if(x&&x.status=='pending')return put('pending','<h2>طلبك قيد المراجعة ⏳</h2><p>وصلت مستمسكاتك، وراح تراجعها الإدارة.</p>');
  const t=await db.from('vehicle_types').select().order('sort');if(t.error)throw t.error;
- put('pending',`<h2>طلب الانضمام كسائق</h2>${x&&x.status=='rejected'?`<p style="color:#c62828">انرفض طلبك: ${esc(x.note)}. عدّل وأرسل من جديد.</p>`:''}<p><small>مستمسكاتك تشوفها الإدارة فقط، وصورتك الشخصية يشوفها الراكب وقت رحلته.</small></p>${birthField()}<label>نوع المركبة<select id="vehicle">${t.data.map(v=>`<option value="${v.key}">${esc(v.name)}</option>`).join('')}</select></label>${docs.map(d=>`<p><b>${d[1]}</b></p><input type="file" accept="image/*" id="f_${d[0]}">`).join('')}<button class="go" id="send">إرسال الطلب</button>`);
+ put('pending',`<h2>طلب الانضمام كسائق</h2>${x&&x.status=='rejected'?`<p style="color:#c62828">انرفض طلبك: ${esc(x.note)}. عدّل وأرسل من جديد.</p>`:''}<p><small>مستمسكاتك تشوفها الإدارة فقط، وصورتك الشخصية يشوفها الراكب وقت رحلته.</small></p>${birthField()}<label>نوع المركبة<select id="vehicle">${t.data.map(v=>`<option value="${v.key}">${esc(v.name)}</option>`).join('')}</select></label><h3 class="dh">المستمسكات والصور</h3><p class="dc" id="dcount">اضغط على كل مربع وصوّر · 0 من ${docs.length}</p><div class="docs">${docs.map((d,i)=>`<label class="doc${i?'':' wide'}"><input type="file" accept="image/*" id="f_${d[0]}"><i>📷</i><span>${d[1]}</span></label>`).join('')}</div><button class="go" id="send">إرسال الطلب</button>`);
 }
+document.addEventListener('change',e=>{const box=e.target.closest&&e.target.closest('.doc'),f=box&&e.target.files[0];if(!box)return;
+ if(box.url)URL.revokeObjectURL(box.url);box.url=f?URL.createObjectURL(f):'';box.style.backgroundImage=f?`url(${box.url})`:'';box.classList.toggle('ok',!!f);box.querySelector('i').textContent=f?'✓':'📷';
+ $('dcount').textContent=`اضغط على كل مربع وصوّر · ${document.querySelectorAll('.doc.ok').length} من ${docs.length}`});
 async function shrink(file){const im=await createImageBitmap(file),k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,'image/jpeg',.8))}
 async function send(btn){
  if(sending)return;if(docs.some(d=>!$('f_'+d[0]).files[0]))return say('ارفع كل الصور التسعة');
