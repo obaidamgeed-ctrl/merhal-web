@@ -58,6 +58,7 @@ nav button{font-size:.8rem;padding:6px;opacity:.75}nav button.on{opacity:1;backg
 #login input{background:#fff}#login .go{margin-top:22px}
 .radar{animation:p 1.6s infinite}.radar .ic{width:60px;height:60px}
 .stats .card h2{color:#FF8A24;font-size:1.35rem}
+.pl{font:600 11px sans-serif;padding:1px 5px}#map:not(.near) .pl{display:none}.found button{display:block;width:100%;text-align:right;margin:4px 0}
 .go{background:#FF8A24;box-shadow:none}nav{background:#fff;bottom:0;left:0;right:0;border-radius:0;box-shadow:0 -1px 8px #0002;max-width:430px}
 nav button{color:#8894ad;opacity:1}nav button.on{background:none;color:#FF8A24}header{display:none}#order{margin:0!important}#from{display:none}#order .map{height:44vh}
 #order>.card{margin:-30px 0 0!important;border-top:4px solid #FF8A24!important}
@@ -70,7 +71,7 @@ nav button{color:#8894ad;opacity:1}nav button.on{background:none;color:#FF8A24}h
 <section data-page="home">
  <div id="order"><div id="map" class="map"></div>
   <div class="card"><h2>إلى أين تريد الذهاب؟</h2>
-  <div class="row"><button id="mpick" class="go">١. الانطلاق</button><button id="mdest">٢. الوجهة</button></div><button id="here">📍 موقعي الحالي</button><small id="picked">المس الخريطة لتحديد الانطلاق ثم الوجهة</small>
+  <div class="row"><button id="mpick" class="go">١. الانطلاق</button><button id="mdest">٢. الوجهة</button></div><button id="here">📍 موقعي الحالي</button><small id="picked">المس الخريطة لتحديد الانطلاق ثم الوجهة</small><input id="find" placeholder="🔍 دوّر على مكان بالاسم" maxlength="60" autocomplete="off"><div id="found" class="found"></div>
   <input id="from" placeholder="وصف مكان الانطلاق (مثلاً: شارع 60)" maxlength="100">
   <input id="to" placeholder="حدد وجهتك" maxlength="100">
   <div class="row types" id="types"></div><h2 id="quote" style="text-align:center;margin-top:12px"></h2><button class="go" id="ask">اطلب رحلة الآن</button></div></div>
@@ -105,7 +106,10 @@ function baseLayer(m){
    if(l.type==='fill-extrusion'||(l.type==='symbol'&&!/^(label_)?(city|town)/.test(l.id)))gl.setLayoutProperty(l.id,'visibility','none');
    else if(l.type==='symbol')gl.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ar'],['get','name']])}));
   return layer}catch(e){return raster()}}
-function makeMap(){if(!window.L)return null;const m=L.map('map',{attributionControl:true}).setView([33.425,43.3],13);baseLayer(m);return m}
+function drawPlaces(m,list){
+ if(!m)return;const h=JSON.stringify(list);if(m.ph===h)return;m.ph=h;if(m.pl)m.pl.remove();m.pl=L.layerGroup().addTo(m);
+ list.forEach(x=>L.circleMarker([x.lat,x.lng],{radius:4,color:'#173B75',fillOpacity:1,interactive:false}).bindTooltip(esc(x.name),{permanent:true,direction:'top',className:'pl'}).addTo(m.pl));}
+function makeMap(){if(!window.L)return null;const m=L.map('map',{attributionControl:true}).setView([33.425,43.3],13);baseLayer(m);const z=()=>m.getContainer().classList.toggle('near',m.getZoom()>=13);m.on('zoomend',z);z();return m}
 const svg=p=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const I={home:svg('<path d="M3 11l9-8 9 8M5 10v10h14V10"/>'),trips:svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),me:svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>'),earn:svg('<path d="M3 6h16a2 2 0 012 2v10H5a2 2 0 01-2-2zM16 13h2"/>'),car:svg('<path d="M3 16v-4l2-5h14l2 5v4zM3 12h18M6 16v3M18 16v3"/><path d="M7 14h.01M17 14h.01"/>')};
 document.querySelectorAll('nav button').forEach(b=>b.querySelector('i').innerHTML=I[b.dataset.tab]);
@@ -121,7 +125,11 @@ async function start(){
  me=session.user.id;await refresh();setInterval(refresh,3000);
 }
 
-let types=[],dest,dpin,mode='pick',cfg={};
+let types=[],dest,dpin,mode='pick',cfg={},places=[];
+const norm=s=>s.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').toLowerCase();
+function search(){const q=norm($('find').value.trim());put('found',q?places.filter(x=>norm(x.name).includes(q)).slice(0,6).map(x=>`<button data-place="${x.id}">📍 ${esc(x.name)}</button>`).join('')||'<small>ماكو هيج اسم، المس الخريطة</small>':'')}
+document.addEventListener('input',e=>{if(e.target.id=='find')search()});
+function choose(id){const x=places.find(p=>p.id==id);if(!x||!map)return;const f=$(mode=='pick'?'from':'to');f.value=x.name;f.dataset.auto='1';map.setView([x.lat,x.lng],16);pick(x.lat,x.lng);$('find').value='';search()}
 let live,car,meet,framed=0;
 function track(r){
  const on=!!r&&r.status=='accepted';$('live').hidden=!on;if(!on||!window.L)return;
@@ -142,7 +150,7 @@ function pick(lat,lng){
  else{dest={lat,lng};if(dpin)dpin.remove();dpin=L.circleMarker([lat,lng],{radius:10,color:'#fff',weight:3,fillColor:'#173B75',fillOpacity:1}).addTo(map);$('picked').textContent='تم تحديد الوجهة ✓'}
  drawTypes();
 }
-async function config(){const [t,c]=await Promise.all([db.from('vehicle_types').select().order('sort'),db.from('settings').select().eq('id',1)]);if(t.data){types=t.data;drawTypes()}if(c.data)cfg=c.data[0]||{}}
+async function config(){const p=await db.from('places').select().order('name');if(p.data){places=p.data;drawPlaces(map,places)}const [t,c]=await Promise.all([db.from('vehicle_types').select().order('sort'),db.from('settings').select().eq('id',1)]);if(t.data){types=t.data;drawTypes()}if(c.data)cfg=c.data[0]||{}}
 const sos=()=>`<div class="row">${cfg.police_phone?`<a class="call" style="flex:1;background:#c62828" href="tel:${esc(cfg.police_phone)}">🚨 الشرطة</a>`:''}${cfg.support_phone?`<a class="call" style="flex:1;background:#c62828" href="tel:${esc(cfg.support_phone)}">🆘 الدعم</a>`:''}</div>`;
 function enter(){$('login').hidden=true;if(map)setTimeout(()=>map.invalidateSize(),50);put('profile',`<h2>حسابي</h2><p>${esc(user.name)}</p><p dir="ltr">${esc(user.phone)}</p><button id="out">تعديل المعلومات</button>`)}
 async function refresh(){
@@ -167,6 +175,7 @@ document.addEventListener('click',async e=>{
  if(b.id=='begin'){$('splash').hidden=true;if(user)enter();else $('login').hidden=false}
  if(b.id=='enter'){const name=$('name').value.trim(),phone=$('phone').value.trim();if(!name||!okPhone(phone))return say('اكتب اسمك ورقم صحيح مثل 07712345678');user={name,phone};save('merhal_rider',user);enter()}
  if(b.id=='out'){$('name').value=user.name;$('phone').value=user.phone;$('login').hidden=false;go('home')}
+ if(d.place)choose(+d.place);
  if(d.tab)go(d.tab);
  if(d.kind){kind=+d.kind;drawTypes()}
  if(b.id=='mpick')setMode('pick');
@@ -182,6 +191,6 @@ document.addEventListener('click',async e=>{
  if(d.rate)call('rate_ride',{ride:+d.id,stars:+d.rate});
  if(d.ok){seen=+d.ok;save('merhal_seen',seen);refresh()}
 });
-map=makeMap();if(map)map.on('click',e=>{const p=e.latlng.wrap();pick(p.lat,p.lng)});
+map=makeMap();if(map)map.on('click',e=>{const p=e.latlng.wrap(),f=$(mode=='pick'?'from':'to');if(f.dataset.auto){f.value='';delete f.dataset.auto}pick(p.lat,p.lng)});
 start();
 </script></body></html>
