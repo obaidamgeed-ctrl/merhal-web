@@ -105,6 +105,31 @@ const money=n=>Number(n).toLocaleString('en')+' د.ع';
 const say=t=>{$('msg').textContent=t||'';$('msg').hidden=!t;if(t)setTimeout(()=>$('msg').hidden=true,6000)};
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+/* rider <-> captain chat */
+let chatRide=0,chatPeer='',chatMsgs=[],chatTold=0,chatTick=0,chatBusy=false;
+const chatOpen=()=>{const c=document.getElementById('chat');return !!c&&!c.hidden};
+const chatKey=()=>'merhal_chat_'+APP+'_'+chatRide;
+function chatFor(id,peer){if(id==chatRide){chatPeer=peer||chatPeer;return}chatRide=id||0;chatPeer=peer||'';chatMsgs=[];chatTold=0;document.body.classList.remove('unread');closeChat();if(chatRide)pull()}
+async function pull(){if(!chatRide||chatBusy)return;chatBusy=true;const id=chatRide;
+ try{const {data,error}=await db.from('ride_messages').select().eq('ride_id',id).order('id');if(error||id!=chatRide)return;chatMsgs=data||[];drawChat();
+  const last=chatMsgs.filter(m=>m.sender!=me).pop(),seen=load(chatKey())||0,fresh=!!last&&last.id>seen;
+  if(chatOpen()){if(last)save(chatKey(),last.id);document.body.classList.remove('unread')}
+  else{document.body.classList.toggle('unread',fresh);if(fresh&&last.id>chatTold){chatTold=last.id;beep();say('💬 '+chatPeer+': '+last.body)}}
+ }finally{chatBusy=false}}
+function drawChat(){if(!chatOpen())return;const l=document.getElementById('msgs'),h=chatMsgs.map(m=>`<p class="${m.sender==me?'mine':''}">${esc(m.body)}</p>`).join('')||'<small>اكتب رسالتك أو اختار رد جاهز</small>';
+ if(l.dataset.h!==h){l.dataset.h=h;l.innerHTML=h;l.scrollTop=l.scrollHeight}}
+function openChat(){let c=document.getElementById('chat');
+ if(!c){c=document.createElement('div');c.id='chat';document.body.appendChild(c);
+  const quick=APP=='driver'?['وصلت','آني بالطريق','دقيقتين وأوصل','وين مكانك بالضبط؟']:['طالع هسه','دقيقتين وأجيك','وين صرت؟','آني واقف بنفس الموقع'];
+  c.innerHTML=`<header><b id="peer"></b><button type="button" id="chatx" aria-label="إغلاق">✕</button></header><div id="msgs"></div><div id="quicks">${quick.map(q=>`<button type="button" data-say="${q}">${q}</button>`).join('')}</div><form id="chatform"><input id="chatin" maxlength="300" placeholder="اكتب رسالة..." autocomplete="off"><button>إرسال</button></form>`;
+  c.querySelector('form').onsubmit=async e=>{e.preventDefault();const i=c.querySelector('#chatin'),t=i.value.trim();if(t&&await sendChat(t))i.value=''};}
+ say('');c.hidden=false;c.querySelector('#peer').textContent=chatPeer;c.querySelector('#msgs').dataset.h='';history.pushState({chat:1},'');drawChat();pull()}
+function closeChat(){const c=document.getElementById('chat');if(c)c.hidden=true}
+async function sendChat(body){const {error}=await db.from('ride_messages').insert({ride_id:chatRide,body});if(error){say('ما اندزت الرسالة، حاول مرة ثانية');return false}chatBusy=false;await pull();return true}
+addEventListener('click',e=>{if(e.target.closest('[data-chat]'))openChat();else if(e.target.closest('#chatx'))history.back();else{const q=e.target.closest('[data-say]');if(q)sendChat(q.dataset.say)}});
+addEventListener('popstate',e=>{if(chatOpen()){e.stopImmediatePropagation();closeChat()}});
+setInterval(()=>{chatTick++;if(chatRide&&!document.hidden&&(chatOpen()||chatTick%2==0))pull()},3000);
+const chatBtn=who=>`<button type="button" class="chatbtn" data-chat>💬 مراسلة ${who}</button>`;
 const tel=p=>`<a class="call" href="tel:${esc(String(p||'').replace(/[^0-9+]/g,''))}">📞 اتصال ${esc(p)}</a>`;
 const okPhone=p=>/^(\+964|0)7\d{9}$/.test(p);
 let db,me,authUser,busy=false,tab='home',last='';
