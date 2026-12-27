@@ -77,12 +77,16 @@ nav button{color:#8894ad;opacity:1}nav button.on{background:none;color:#FF8A24}h
 <div class="full" id="login" hidden><h2>👤 تسجيل الدخول</h2><p>أدخل اسمك ورقم هاتفك للمتابعة</p><input id="name" placeholder="الاسم" maxlength="60" autocomplete="name"><input id="phone" type="tel" placeholder="07XXXXXXXXX" dir="ltr"><button class="go" id="enter">متابعة</button></div>
 <div class="app"><header>🚕 مرحال</header>
 <section data-page="home">
- <div id="order"><div id="map" class="map"></div>
-  <div class="card"><h2>إلى أين تريد الذهاب؟</h2>
-  <div class="row"><button id="mpick" class="go">١. الانطلاق</button><button id="mdest">٢. الوجهة</button></div><button id="here">📍 موقعي الحالي</button><small id="picked">المس الخريطة لتحديد الانطلاق ثم الوجهة</small><button id="openbtn">🔓 رحلة مفتوحة (بدون وجهة)</button><input id="find" placeholder="🔍 دوّر على مكان بالاسم" maxlength="60" autocomplete="off"><div id="found" class="found"></div>
-  <input id="from" placeholder="وصف مكان الانطلاق (مثلاً: شارع 60)" maxlength="100">
-  <input id="to" placeholder="حدد وجهتك" maxlength="100">
-  <div class="row types" id="types"></div><h2 id="quote" style="text-align:center;margin-top:12px"></h2><div class="row"><button data-pay="cash" class="go">💵 كاش</button><button data-pay="wallet">👛 المحفظة</button></div><button class="go" id="ask">اطلب رحلة الآن</button></div></div>
+ <div id="order" data-step="home">
+  <div id="map" class="map"></div>
+  <div id="pinc"><svg viewBox="0 0 40 56"><path d="M20 2C10 2 3 9 3 19c0 12 17 35 17 35s17-23 17-35C37 9 30 2 20 2z" fill="#FF8A24" stroke="#fff" stroke-width="3"/><circle cx="20" cy="19" r="6" fill="#fff"/></svg></div>
+  <button id="back" aria-label="رجوع">➜</button>
+  <button id="gps" aria-label="موقعي الحالي">➤</button>
+  <div class="pane" id="s-home"><h1>مرحال</h1><button id="wherego">🔍 أين تريد الذهاب؟</button><div id="quick"></div><button id="openbtn" aria-label="رحلة مفتوحة"><i></i></button><span id="dialcap">رحلة مفتوحة ، اضغط للبدء</span></div>
+  <div class="pane" id="s-search"><div class="route"><button id="setfrom">🔵 <span id="fromtxt">حدد نقطة الانطلاق</span></button><input id="find" placeholder="📍 إلى أين؟" maxlength="60" autocomplete="off"></div><div id="found"></div><button id="onmap">📍 تحديد على الخريطة</button></div>
+  <div class="sheet" id="s-map"><h2 id="mtitle">نقطة الوصول</h2><p id="mplace"></p><button class="go" id="confirmpin">تأكيد الموقع</button></div>
+  <div class="sheet" id="s-confirm"><div id="types"></div><div class="row"><button data-pay="cash" class="go">💵 نقداً</button><button data-pay="wallet">👛 المحفظة</button></div><button class="go" id="ask">تأكيد الطلب</button></div>
+ </div>
  <div id="live" class="map" hidden></div>
  <div id="trip"></div>
 </section>
@@ -177,12 +181,51 @@ async function start(){
  authUser=session.user;me=session.user.id;bell();await refresh();setInterval(refresh,3000);
 }
 
-let types=[],dest,dpin,mode='pick',cfg={},places=[],pay='cash',balance=0,open=false;
+let types=[],dest,cfg={},places=[],pay='cash',balance=0,open=false,purpose='dest',layer,saved=load('merhal_saved')||{};
 const payName=p=>p=='wallet'?'من المحفظة':'كاش';
 const norm=s=>s.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').toLowerCase();
-function search(){const q=norm($('find').value.trim());put('found',q?places.filter(x=>norm(x.name).includes(q)).slice(0,6).map(x=>`<button data-place="${x.id}">📍 ${esc(x.name)}</button>`).join('')||'<small>ماكو هيج اسم، المس الخريطة</small>':'')}
+const PIN='موقع على الخريطة';
+function nearest(p){let best=PIN,min=.0016;places.forEach(x=>{const d=Math.hypot(x.lat-p.lat,(x.lng-p.lng)*.83);if(d<min){min=d;best=x.name}});return best}
+const row=(attr,icon,name)=>`<button class="item" ${attr}><span>${icon}</span>${name}</button>`;
+function search(){
+ const q=norm($('find').value.trim());
+ const mine=q?'':[['home','🏠','المنزل'],['work','💼','العمل']].map(([k,i,n])=>saved[k]?row(`data-saved="${k}"`,i,n):row(`data-add="${k}"`,i,'أضف '+n)).join('');
+ const list=places.filter(x=>!q||norm(x.name).includes(q)).slice(0,8);
+ put('found',mine+(list.map(x=>row(`data-place="${x.id}"`,'📍',esc(x.name))).join('')||(q?'<p>ماكو هيج اسم، حدده على الخريطة</p>':'')));
+ put('quick',places.slice(0,6).map(x=>`<button data-place="${x.id}">${esc(x.name)}</button>`).join(''));
+}
 document.addEventListener('input',e=>{if(e.target.id=='find')search()});
-function choose(id){const x=places.find(p=>p.id==id);if(!x||!map)return;const f=$(mode=='pick'?'from':'to');f.value=x.name;f.dataset.auto='1';map.setView([x.lat,x.lng],16);pick(x.lat,x.lng);$('find').value='';search()}
+function setStep(v){
+ if(v!='home'&&!history.state)history.pushState(1,'');
+ $('order').dataset.step=v;document.body.classList.toggle('flow',v!='home');
+ if(map)map.invalidateSize();
+ if(layer&&v!='confirm'){layer.remove();layer=null}
+ if(v=='search'){$('fromtxt').textContent=spot?spot.name:'حدد نقطة الانطلاق';$('find').value='';search()}
+}
+function toMap(p){
+ purpose=p;setStep('map');
+ $('mtitle').textContent={dest:'نقطة الوصول',pickup:'نقطة الانطلاق',home:'موقع المنزل',work:'موقع العمل'}[p];
+ const at=p=='dest'?(dest||spot):spot;if(map&&at)map.setView([at.lat,at.lng],16);moved();
+}
+function moved(){if($('order').dataset.step!='map'||!map)return;const n=nearest(map.getCenter());$('mplace').textContent=n==PIN?'حرّك الخريطة وخلي الدبوس على المكان':n}
+function chosen(p){
+ if(purpose=='pickup'){spot=p;if(open||dest)confirmStep();else setStep('search')}
+ else if(purpose=='dest'){open=false;dest=p;if(spot)confirmStep();else{say('حدد نقطة الانطلاق');toMap('pickup')}}
+ else{saved[purpose]=p;save('merhal_saved',saved);say('انحفظ ✓');purpose='dest';setStep('search')}
+}
+function confirmStep(){
+ setStep('confirm');document.querySelector('[data-pay="wallet"]').hidden=open;if(open)setPay('cash');drawTypes();
+ if(!map)return;if(layer)layer.remove();layer=L.layerGroup().addTo(map);
+ const mk=(p,color,label,what)=>L.circleMarker([p.lat,p.lng],{radius:10,color:'#fff',weight:3,fillColor:color,fillOpacity:1}).bindTooltip(label+' ✎',{permanent:true,direction:'top',interactive:true}).on('click',()=>toMap(what)).addTo(layer);
+ mk(spot,'#1a73e8','الانطلاق','pickup');
+ if(dest&&!open){mk(dest,'#e53935','الوصول','dest');const pts=[[spot.lat,spot.lng],[dest.lat,dest.lng]];L.polyline(pts,{color:'#173B75',weight:5}).addTo(layer);map.fitBounds(pts,{maxZoom:16,paddingTopLeft:[50,90],paddingBottomRight:[50,Math.round(innerHeight*.55)]})}
+ else map.setView([spot.lat-.002,spot.lng],16);
+}
+function setPay(v){pay=v;document.querySelectorAll('[data-pay]').forEach(x=>x.className=x.dataset.pay==v?'go':'')}
+function locate(then){
+ if(!navigator.geolocation)return then&&then(false);
+ navigator.geolocation.getCurrentPosition(p=>{const ll={lat:p.coords.latitude,lng:p.coords.longitude};if(map&&(then||$('order').dataset.step=='home'))map.setView([ll.lat,ll.lng],16);if(!spot||spot.me)spot={...ll,name:'موقعي الحالي',me:true};then&&then(true,ll)},()=>then&&then(false),{enableHighAccuracy:true,timeout:15000});
+}
 let live,car,meet,framed=0;
 function track(r){
  const on=!!r&&r.status=='accepted';$('live').hidden=!on;if(!on||!window.L)return;
@@ -192,17 +235,17 @@ function track(r){
  if(has){const c=[r.driver_lat,r.driver_lng];if(!car)car=L.marker(c,{icon:L.divIcon({className:'',html:'<div style="font-size:30px">🚕</div>',iconSize:[34,34]})}).addTo(live);car.setLatLng(c);if(framed!=r.id){framed=r.id;live.fitBounds([a,c],{maxZoom:16,padding:[40,40]})}else if(!live.getBounds().contains(c))live.fitBounds([a,c],{maxZoom:16,padding:[40,40]})}
  else{if(car){car.remove();car=null}live.setView(a,15)}
 }
-let user=load('merhal_rider'),kind=0,spot,pin,map,seen=load('merhal_seen')||0;
-const icon={taxi:'🚕',tuktuk:'🛺',kia:'🚚',starex:'🚐'};
+let user=load('merhal_rider'),kind=0,spot,map,seen=load('merhal_seen')||0;
+const veh=body=>`<svg viewBox="0 0 64 40" aria-hidden="true">${body}<circle cx="17" cy="31" r="6" fill="#173B75"/><circle cx="48" cy="31" r="6" fill="#173B75"/></svg>`;
+const icon={
+ taxi:veh('<path d="M4 30v-9l9-2 8-9h19l10 9 10 3v8z" fill="#FF8A24"/><path d="M23 13h8v7H17zM34 13h6l6 7H34z" fill="#fff"/>'),
+ tuktuk:veh('<path d="M10 30V12q0-6 8-6h20q12 4 16 16v8z" fill="#FF8A24"/><path d="M16 11h12v11H16zM32 11h6q7 4 9 11H32z" fill="#fff"/>'),
+ kia:veh('<path d="M3 10h36v20H3z" fill="#173B75"/><path d="M41 30V15h11l9 9v6z" fill="#FF8A24"/><path d="M44 18h7l5 6H44z" fill="#fff"/>'),
+ starex:veh('<path d="M4 30V10q0-4 6-4h34l14 14 3 3v7z" fill="#FF8A24"/><path d="M9 11h10v8H9zM22 11h10v8H22zM35 11h8l8 8H35z" fill="#fff"/>')};
 function km(){const r=Math.PI/180,h=Math.sin((dest.lat-spot.lat)*r/2)**2+Math.cos(spot.lat*r)*Math.cos(dest.lat*r)*Math.sin((dest.lng-spot.lng)*r/2)**2;return Math.round(2*6371*Math.asin(Math.min(1,Math.sqrt(h)))*13)/10}
 const fare=t=>Math.max(250,Math.round((t.base+km()*t.per_km)/250)*250);
-function setOpen(v){open=v;$('openbtn').className=v?'go':'';$('mdest').hidden=v;$('to').hidden=v;document.querySelector('[data-pay="wallet"]').hidden=v;if(v){pay='cash';setMode('pick');if(dpin){dpin.remove();dpin=null}dest=null;document.querySelectorAll('[data-pay]').forEach(x=>x.className=x.dataset.pay=='cash'?'go':'')}drawTypes()}
-function drawTypes(){put('types',types.map((t,i)=>`<button data-kind="${i}" class="${i==kind?'on':''}"><span style="font-size:1.8rem">${icon[t.key]||'🚗'}</span><br>${esc(t.name)}<br><small>${money(t.per_km)}/كم</small></button>`).join(''));$('quote').textContent=!types[kind]?'':open?`يبدي من ${money(types[kind].base)} + ${money(types[kind].per_km)} لكل كم`:spot&&dest?`${km()} كم تقريباً - ${money(fare(types[kind]))}`:''}
-function setMode(m){mode=m;$('mpick').className=m=='pick'?'go':'';$('mdest').className=m=='dest'?'go':''}
-function pick(lat,lng){
- if(mode=='pick'){spot={lat,lng};if(pin)pin.remove();pin=dot([lat,lng],map);$('picked').textContent=open?'تم تحديد الانطلاق ✓':'تم تحديد الانطلاق ✓ هسه المس وجهتك';if(!open)setMode('dest')}
- else{dest={lat,lng};if(dpin)dpin.remove();dpin=L.circleMarker([lat,lng],{radius:10,color:'#fff',weight:3,fillColor:'#173B75',fillOpacity:1}).addTo(map);$('picked').textContent='تم تحديد الوجهة ✓'}
- drawTypes();
+function drawTypes(){
+ put('types',types.map((t,i)=>`<button data-kind="${i}" class="veh ${i==kind?'on':''}">${icon[t.key]||icon.taxi}<span><b>${esc(t.name)}</b><small>${open?'رحلة مفتوحة - '+money(t.per_km)+' لكل كم':dest&&spot?km()+' كم تقريباً':''}</small></span><strong>${open?'من '+money(t.base):dest&&spot?money(fare(t)):''}</strong></button>`).join(''));
 }
 async function wallet(){
  const [w,l]=await Promise.all([db.from('wallets').select().eq('user_id',me),db.from('wallet_ledger').select().eq('user_id',me).order('id',{ascending:false}).limit(20)]);
@@ -211,9 +254,9 @@ async function wallet(){
  put('wsup',cfg.support_phone?`<a class="call" style="display:block;text-align:center" href="https://wa.me/964${esc(cfg.support_phone.replace(/^0/,''))}?text=${encodeURIComponent('مرحباً، أريد أشحن محفظتي. رقمي 0'+(authUser.phone||'').slice(3))}">💬 تواصل ويا الدعم بالواتساب</a>`:'');
  put('wlist',(l.data.length?'<div class="card"><h2>الحركات</h2>'+l.data.map(x=>`<div class="line"><span>${esc(x.reason)}</span><b dir="ltr">${x.amount>0?'+':''}${money(x.amount)}</b></div>`).join('')+'</div>':''));
 }
-async function config(){const p=await db.from('places').select().order('name');if(p.data){places=p.data;drawPlaces(map,places)}const [t,c]=await Promise.all([db.from('vehicle_types').select().order('sort'),db.from('settings').select().eq('id',1)]);if(t.data){types=t.data;drawTypes()}if(c.data)cfg=c.data[0]||{}}
+async function config(){const p=await db.from('places').select().order('name');if(p.data){const changed=JSON.stringify(places)!=JSON.stringify(p.data);places=p.data;drawPlaces(map,places);if(changed)search()}const [t,c]=await Promise.all([db.from('vehicle_types').select().order('sort'),db.from('settings').select().eq('id',1)]);if(t.data){types=t.data;drawTypes()}if(c.data)cfg=c.data[0]||{}}
 const sos=()=>`<div class="row">${cfg.police_phone?`<a class="call" style="flex:1;background:#c62828" href="tel:${esc(cfg.police_phone)}">🚨 الشرطة</a>`:''}${cfg.support_phone?`<a class="call" style="flex:1;background:#c62828" href="tel:${esc(cfg.support_phone)}">🆘 الدعم</a>`:''}</div>`;
-function enter(){$('login').hidden=true;if(map)setTimeout(()=>map.invalidateSize(),50);put('profile',`<h2>حسابي</h2><p>${esc(user.name)}</p><p dir="ltr">${esc(user.phone)}</p><button id="out">تعديل المعلومات</button>`)}
+function enter(){$('login').hidden=true;if(map)setTimeout(()=>map.invalidateSize(),50);setStep('home');locate();put('profile',`<h2>حسابي</h2><p>${esc(user.name)}</p><p dir="ltr">${esc(user.phone)}</p><button id="out">تعديل المعلومات</button>`)}
 async function refresh(){
  if(!me||busy)return;busy=true;
  try{
@@ -221,7 +264,7 @@ async function refresh(){
   const {data,error}=await db.from('rides').select().eq('rider_id',me).order('id',{ascending:false}).limit(20);
   if(error)throw error;
   const r=data[0],show=r&&(r.status=='waiting'||r.status=='accepted'||(r.status=='done'&&r.id>seen));
-  const was=$('order').hidden;$('order').hidden=!!show;$('trip').hidden=!show;if(was&&!show&&map)map.invalidateSize();
+  const was=$('order').hidden;$('order').hidden=!!show;if(show)document.body.classList.remove('flow');$('trip').hidden=!show;if(was&&!show&&map)map.invalidateSize();
   track(show?r:null);
   if(!show)put('trip','');
   else if(r.status=='waiting')put('trip',`<div class="card" style="text-align:center"><div class="radar">${I.car}</div><h2>جاري البحث عن سائق قريب...</h2><p>${esc(r.destination)} - ${money(r.price)}</p><button data-cancel="${r.id}">إلغاء الطلب</button></div>`);
@@ -236,25 +279,55 @@ document.addEventListener('click',async e=>{
  if(b.id=='begin'){$('splash').hidden=true;if(user&&isVerified(user.phone))enter();else{if(user){$('name').value=user.name;$('phone').value=user.phone}$('login').hidden=false}}
  if(b.id=='enter'){const name=$('name').value.trim(),phone=$('phone').value.trim();if(!name||!okPhone(phone))return say('اكتب اسمك ورقم صحيح مثل 07712345678');if(!await verifyPhone(phone))return;user={name,phone};save('merhal_rider',user);enter();refresh()}
  if(b.id=='out'){$('name').value=user.name;$('phone').value=user.phone;$('login').hidden=false;go('home')}
- if(d.place)choose(+d.place);
- if(b.id=='openbtn')setOpen(!open);
- if(d.pay){pay=d.pay;document.querySelectorAll('[data-pay]').forEach(x=>x.className=x.dataset.pay==pay?'go':'')}
+ if(d.place){const x=places.find(p=>p.id==d.place);if(x){const p={lat:x.lat,lng:x.lng,name:x.name};if(purpose=='pickup'&&$('order').dataset.step!='home')chosen(p);else{purpose='dest';chosen(p)}}}
+ if(d.saved){purpose=purpose=='pickup'?'pickup':'dest';chosen({...saved[d.saved],name:d.saved=='home'?'المنزل':'العمل'})}
+ if(d.add)toMap(d.add);
+ if(b.id=='wherego'){open=false;purpose='dest';setStep('search');locate()}
+ if(b.id=='openbtn'){open=true;dest=null;if(spot)confirmStep();else locate(ok=>ok?confirmStep():toMap('pickup'))}
+ if(b.id=='setfrom')toMap('pickup');
+ if(b.id=='onmap')toMap(purpose=='pickup'?'pickup':'dest');
+ if(b.id=='confirmpin'){if(!map)return say('الخريطة ما تحمّلت');const c=map.getCenter().wrap(),p={lat:c.lat,lng:c.lng};p.name=nearest(p);chosen(p)}
+ if(b.id=='back'){const at=$('order').dataset.step;purpose='dest';if(at=='search'||open){open=false;setStep('home')}else setStep('search')}
+ if(b.id=='gps')locate((ok,ll)=>{if(!ok)return say('اسمح بالموقع من إعدادات المتصفح');if($('order').dataset.step=='map')moved()});
+ if(d.pay)setPay(d.pay);
  if(d.tab)go(d.tab);
  if(d.kind){kind=+d.kind;drawTypes()}
- if(b.id=='mpick')setMode('pick');
- if(b.id=='mdest')setMode('dest');
- if(b.id=='here'){if(!map||!navigator.geolocation)return say('تحديد الموقع ما متوفر');navigator.geolocation.getCurrentPosition(p=>{setMode('pick');pick(p.coords.latitude,p.coords.longitude);map.setView([spot.lat,spot.lng],16)},()=>say('اسمح بالموقع أو المس الخريطة'),{enableHighAccuracy:true,timeout:15000})}
  if(b.id=='ask'){
-  if(!me)return say('بعده ما اتصل، حدّث الصفحة');if(!spot||(!open&&!dest))return say(open?'حدد مكان الانطلاق':'حدد الانطلاق والوجهة على الخريطة');if(!types[kind])return say('انتظر تحميل الأسعار');
-  const to=open?'رحلة مفتوحة':$('to').value.trim();if(!to)return say('اكتب وجهتك');
-  if(pay=='wallet'&&balance<fare(types[kind]))return say('رصيد المحفظة ما يكفي، اشحنها أو اختار كاش');
+  if(!me)return say('بعده ما اتصل، حدّث الصفحة');if(!spot||(!open&&!dest))return say('حدد الانطلاق والوجهة');if(!types[kind])return say('انتظر تحميل الأسعار');
+  if(pay=='wallet'&&balance<fare(types[kind]))return say('رصيد المحفظة ما يكفي، اشحنها أو اختار نقداً');
   b.disabled=true;const t=types[kind];
-  const {error}=await db.from('rides').insert({pay,pickup:$('from').value.trim()||'الموقع على الخريطة',destination:to,vehicle:t.key,car_type:t.name,is_open:open,price:open?t.base:fare(t),dest_lat:open?null:dest.lat,dest_lng:open?null:dest.lng,pickup_lat:spot.lat,pickup_lng:spot.lng,rider_name:user.name,rider_phone:user.phone});
-  b.disabled=false;if(error)say('ما انرسل الطلب: '+error.message);else refresh()}
+  const {error}=await db.from('rides').insert({pay,pickup:spot.me?nearest(spot):spot.name,destination:open?'رحلة مفتوحة':(dest.name||PIN),vehicle:t.key,car_type:t.name,is_open:open,price:open?t.base:fare(t),dest_lat:open?null:dest.lat,dest_lng:open?null:dest.lng,pickup_lat:spot.lat,pickup_lng:spot.lng,rider_name:user.name,rider_phone:user.phone});
+  b.disabled=false;if(error)say('ما انرسل الطلب: '+error.message);else{open=false;dest=null;spot=null;setStep('home');locate();refresh()}}
  if(d.cancel)call('cancel_ride',{ride:+d.cancel});
  if(d.rate)call('rate_ride',{ride:+d.id,stars:+d.rate});
  if(d.ok){seen=+d.ok;save('merhal_seen',seen);refresh()}
 });
-map=makeMap();if(map)map.on('click',e=>{const p=e.latlng.wrap(),f=$(mode=='pick'?'from':'to');if(f.dataset.auto){f.value='';delete f.dataset.auto}pick(p.lat,p.lng)});
+map=makeMap();if(map)map.on('moveend',moved);
+addEventListener('popstate',()=>{if($('order').dataset.step=='home')return;$('back').click();if($('order').dataset.step!='home')history.pushState(1,'')});
 start();
-</script></body></html>
+</script><style>
+#order #map{position:fixed;top:0;bottom:0;left:0;right:0;max-width:430px;margin:auto;height:auto!important;border-radius:0}
+#order .pane{position:fixed;inset:0;max-width:430px;margin:auto;background:#fff;z-index:1200;overflow:auto;padding:16px 20px 100px;text-align:center}
+#order .sheet{position:fixed;bottom:0;left:0;right:0;max-width:430px;margin:auto;background:#fff;border-radius:28px 28px 0 0;box-shadow:0 -8px 30px #0d255730;z-index:1100;padding:14px 16px 16px;max-height:60vh;overflow:auto}
+#order #s-home,#order #s-search,#order #s-map,#order #s-confirm,#order #pinc,#order #back,#order #gps{display:none}
+#order[data-step=home] #s-home,#order[data-step=search] #s-search,#order[data-step=map] #s-map,#order[data-step=confirm] #s-confirm{display:block}
+#order[data-step=map] #pinc,#order[data-step=map] #gps{display:block}
+#order:not([data-step=home]) #back{display:block}
+body.flow nav,body.flow #bell{display:none}
+#s-home h1{color:#173B75;font-size:2rem;margin:40px 0 50px}
+#wherego{text-align:right;font-size:1.15rem;padding:20px;border-radius:30px;background:#fff;border:1px solid #d6deec;color:#56647f;box-shadow:0 6px 18px #173b7515}
+#quick{display:flex;gap:8px;overflow-x:auto;margin:12px 0;min-height:44px}#quick button{width:auto;flex:0 0 auto;margin:0;padding:8px 14px;font-size:.9rem}
+#openbtn{width:140px;height:140px;border-radius:50%;margin:40px auto 14px;display:grid;place-items:center;border:4px solid #FF8A24;background:radial-gradient(circle,#fff,#dfe6f3);box-shadow:0 0 40px #ff8a2455;animation:glow 1.8s ease-in-out infinite alternate}
+#openbtn i{width:86px;height:86px;border-radius:50%;background:linear-gradient(145deg,#2a55a3,#0f2b5c);box-shadow:inset 0 0 0 6px #ffffff30}
+@keyframes glow{to{box-shadow:0 0 70px #ff8a2499}}
+#dialcap{display:inline-block;background:#eef3fc;color:#173B75;padding:10px 22px;border-radius:24px;font-weight:700}
+#s-search .route{border:2px solid #173B75;border-radius:22px;padding:6px 10px;margin:56px 0 12px}
+#s-search .route button,#s-search .route input{margin:0;border:0;background:none;text-align:right;box-shadow:none;width:100%}#s-search .route button{border-bottom:1px solid #e4eaf5;border-radius:0;color:#1a73e8}
+#found .item{display:flex;gap:14px;align-items:center;width:100%;border:0;border-bottom:1px solid #eef2f9;border-radius:0;background:none;text-align:right;padding:16px 4px;margin:0;box-shadow:none}
+#onmap{background:#FF8A24;color:#fff;border:0;margin-top:18px;border-radius:30px;padding:16px}
+#pinc{position:fixed;top:50%;left:50%;width:40px;height:56px;margin:-54px 0 0 -20px;z-index:1050;pointer-events:none}
+#back{position:fixed;top:14px;right:max(14px,calc(50% - 201px));width:48px;height:48px;border-radius:50%;z-index:1300;background:#fff;box-shadow:0 4px 14px #0003;margin:0;padding:0;font-size:1.2rem}
+#gps{position:fixed;bottom:230px;left:max(14px,calc(50% - 201px));width:52px;height:52px;border-radius:50%;z-index:1100;background:#fff;box-shadow:0 4px 14px #0003;margin:0;padding:0;font-size:1.3rem;transform:rotate(-45deg)}
+.sheet .veh{display:flex;align-items:center;gap:12px;width:100%;text-align:right;margin:0 0 8px;padding:10px 14px;background:#fff;color:#0f2b5c;border:1px solid #e4eaf5;box-shadow:none}
+.sheet .veh.on{border:2px solid #FF8A24;background:#fff8f1}.veh svg{width:62px;flex:0 0 62px}.veh span{flex:1}.veh span b,.veh span small{display:block}.veh strong{color:#173B75;font-size:1.05rem}
+</style></body></html>
