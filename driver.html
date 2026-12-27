@@ -176,7 +176,8 @@ function drawOnline(){$('online').textContent=online?'🟢 متصل - جاهز �
 function mark(list){if(!map)return;const pts=list.filter(r=>r.pickup_lat!=null&&r.pickup_lng!=null),key=pts.map(r=>r.id).join();if(key==shown)return;shown=key;marks.forEach(m=>m.remove());marks=pts.map(r=>dot([r.pickup_lat,r.pickup_lng],map));if(pts.length){map.invalidateSize();map.fitBounds(pts.map(r=>[r.pickup_lat,r.pickup_lng]),{maxZoom:16,padding:[30,30]})}}
 const to=r=>r.status=='accepted'&&r.dest_lat!=null?`<a class="call" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${+r.dest_lat},${+r.dest_lng}">🏁 الطريق إلى الوجهة</a>`:'';
 const nav=r=>r.pickup_lat!=null?`<a class="call" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${+r.pickup_lat},${+r.pickup_lng}">🧭 الطريق إلى الراكب</a>`:'';
-const card=r=>`<div class="card"><h2>${r.status=='waiting'?'طلب جديد':'رحلتك الحالية'} #${r.id}</h2><p><small>${esc(r.car_type)} - ${r.distance_km??'?'} كم</small></p><div class="line"><span>نقطة الانطلاق</span><b>${esc(r.pickup)}</b></div><div class="line"><span>الوجهة</span><b>${esc(r.destination)}</b></div><div class="line"><span>الأجرة</span><b>${money(r.price)}</b></div><div class="line"><span>الدفع</span><b style="color:#c62828">${r.pay=='wallet'?'من المحفظة - لا تستلم كاش':'كاش من الراكب'}</b></div>${r.status=='accepted'?`<p>الراكب: ${esc(r.rider_name)}</p>${tel(r.rider_phone)}${sos()}`:''}${nav(r)}${to(r)}${r.status=='waiting'?`<button class="go" data-take="${r.id}">قبول الطلب</button><button data-skip="${r.id}">رفض</button>`:`<p><small>خلي هذه الصفحة مفتوحة حتى يشوفك الراكب</small></p><button class="go" data-finish="${r.id}">أنهيت الرحلة</button>`}</div>`;
+const meter=r=>!r.is_open||r.status!='accepted'?'':r.started_at?`<p style="text-align:center">⏱️ العداد شغال: <b>${r.distance_km||0} كم</b></p>`:`<button class="go" data-start="${r.id}">▶️ الراكب صعد - شغّل العداد</button>`;
+const card=r=>`<div class="card"><h2>${r.status=='waiting'?'طلب جديد':'رحلتك الحالية'} #${r.id}</h2><p><small>${esc(r.car_type)} - ${r.distance_km??'?'} كم</small></p><div class="line"><span>نقطة الانطلاق</span><b>${esc(r.pickup)}</b></div><div class="line"><span>الوجهة</span><b>${esc(r.destination)}</b></div><div class="line"><span>الأجرة</span><b>${money(r.price)}</b></div><div class="line"><span>الدفع</span><b style="color:#c62828">${r.pay=='wallet'?'من المحفظة - لا تستلم كاش':'كاش من الراكب'}</b></div>${r.status=='accepted'?`<p>الراكب: ${esc(r.rider_name)}</p>${tel(r.rider_phone)}${sos()}`:''}${meter(r)}${nav(r)}${to(r)}${r.status=='waiting'?`<button class="go" data-take="${r.id}">قبول الطلب</button><button data-skip="${r.id}">رفض</button>`:`<p><small>خلي هذه الصفحة مفتوحة حتى يشوفك الراكب</small></p><button class="go" data-finish="${r.id}">أنهيت الرحلة</button>`}</div>`;
 async function refresh(){
  if(!me||busy)return;busy=true;
  try{
@@ -215,7 +216,8 @@ document.addEventListener('click',async e=>{
  if(d.period){period=+d.period;refresh()}
  if(d.skip){skip.push(+d.skip);refresh()}
  if(d.take)call('take_ride',{ride:+d.take,d_name:user.name,d_phone:user.phone,d_car:user.car+' - '+user.plate});
- if(d.finish)call('finish_ride',{ride:+d.finish});
+ if(d.start)navigator.geolocation.getCurrentPosition(p=>call('start_ride',{ride:+d.start,lat:p.coords.latitude,lng:p.coords.longitude}),()=>say('اسمح بالموقع حتى يشتغل العداد'),{enableHighAccuracy:true,timeout:15000});
+ if(d.finish&&confirm('إنهاء الرحلة؟'))call('finish_ride',{ride:+d.finish});
 });
 drawOnline();map=makeMap();start();
 </script></body></html>
