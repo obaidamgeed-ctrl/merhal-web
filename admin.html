@@ -1,0 +1,122 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#173B75"><title>إدارة مرحال</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#E8EEF7;color:#132a55;font-family:Cairo,Tahoma,sans-serif}
+.app{max-width:430px;margin:auto;min-height:100vh;padding-bottom:84px;position:relative}
+header{background:#173B75;color:#fff;text-align:center;padding:12px;font-weight:900;font-size:1.2rem}
+.card{background:#fff;border-radius:20px;padding:16px;margin:12px;box-shadow:0 6px 18px #173b7522}
+h2{margin:0 0 8px;font-size:1.15rem}p{margin:4px 0}small{color:#6b7a99}
+button,input,select{font:inherit;width:100%;border-radius:14px;padding:12px;margin-top:10px}
+input,select{border:1px solid #d5deee;background:#fff;color:#132a55}
+button{border:1px solid #d5deee;background:#fff;color:#173B75;font-weight:700;cursor:pointer}
+.go{background:#FF8A24;border-color:#FF8A24;color:#fff}.blue{background:#0f2b5c;color:#fff;border-color:#0f2b5c}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.types button.on{border:2px solid #FF8A24;background:#fff3e8}
+.full{position:fixed;inset:0;max-width:430px;margin:auto;z-index:2000;background:linear-gradient(#123266,#173B75);color:#fff;display:flex;flex-direction:column;align-items:center;overflow:auto;padding:24px;text-align:center}
+.full img.logo{width:200px;border-radius:30px;margin-top:5vh}
+.full img.city{width:calc(100% + 48px);margin-top:auto}
+.full input{margin-top:12px}
+.map{height:250px;direction:ltr;z-index:1}
+nav{position:fixed;bottom:0;left:0;right:0;max-width:430px;margin:auto;display:flex;gap:6px;background:#173B75;padding:8px;border-radius:20px 20px 0 0;z-index:1500}
+nav button{margin:0;background:none;border:0;color:#fff}nav button.on{background:#FF8A24}
+.radar{width:130px;height:130px;border-radius:50%;background:#173B75;color:#fff;display:grid;place-items:center;font-size:3rem;margin:16px auto;animation:p 1.6s infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 #3d7be688}100%{box-shadow:0 0 0 35px #3d7be600}}
+.stars button{width:auto;border:0;background:none;color:#FF8A24;font-size:2rem;padding:0 4px}
+.check{width:64px;height:64px;border-radius:50%;background:#FF8A24;color:#fff;display:grid;place-items:center;font-size:2rem;margin:auto}
+.stats{display:flex;gap:10px;margin:12px}.stats .card{flex:1;margin:0;text-align:center}
+.line{display:flex;justify-content:space-between;border-bottom:1px solid #eef2f9;padding:8px 0}
+.bars{display:flex;gap:8px;align-items:flex-end;height:110px;direction:ltr}.bars i{flex:1;background:#FF8A24;border-radius:6px 6px 0 0;min-height:3px}
+#msg{position:fixed;top:0;left:0;right:0;z-index:3000;background:#c62828;color:#fff;text-align:center;padding:8px}
+code{display:block;direction:ltr;word-break:break-all;user-select:all;background:#eef2f9;padding:8px;border-radius:10px;margin-top:8px}
+a.call{display:block;text-align:center;text-decoration:none;background:#173B75;color:#fff;border-radius:14px;padding:12px;margin-top:10px}
+
+.app{background:#f4f7fd}
+header{background:linear-gradient(135deg,#0d2557,#1d4a94);padding:14px 16px 30px;border-radius:0 0 28px 28px;position:relative;z-index:5;box-shadow:0 8px 24px #0d255740;letter-spacing:.3px}
+#order{margin-top:-20px}
+#work{padding-top:6px}.app{padding-bottom:100px}
+.map{height:36vh;min-height:220px;filter:saturate(1.15)}
+.sheet,#order>.card{margin:-34px 0 0;border-radius:30px 30px 0 0;position:relative;z-index:6;box-shadow:0 -10px 30px #0d255726;padding:10px 18px 22px}
+#order>.card:before{content:"";display:block;width:44px;height:5px;border-radius:9px;background:#173B75;margin:0 auto 12px;opacity:.8}
+.card{border-radius:24px;border:1px solid #fff;box-shadow:0 10px 30px #173b751a;animation:up .35s ease}
+@keyframes up{from{opacity:0;transform:translateY(12px)}}
+input{background:#f3f6fc;border-color:transparent;padding:14px}input:focus{outline:2px solid #FF8A24;background:#fff}
+button{transition:transform .1s;border-radius:16px}button:active{transform:scale(.97)}
+.go{background:linear-gradient(135deg,#ff9d3c,#ff7a0f);border:0;box-shadow:0 8px 20px #ff8a2459;padding:15px;font-size:1.05rem}
+.types button{padding:10px 4px;background:#f8faff;line-height:1.5}.types button.on{background:linear-gradient(#fff7ef,#ffe9d5);box-shadow:0 6px 16px #ff8a2440}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.types .ic{width:40px;height:40px;color:#173B75}.types .on .ic{color:#FF8A24}
+nav{bottom:10px;left:12px;right:12px;border-radius:24px;background:#0f2b5cf2;box-shadow:0 12px 30px #0d255766;max-width:406px}
+nav button{font-size:.8rem;padding:6px;opacity:.75}nav button.on{opacity:1;background:linear-gradient(135deg,#ff9d3c,#ff7a0f)}
+.full{background:radial-gradient(circle at 50% 22%,#1f4c98,#0d2557 70%)}
+.full img.logo{width:230px;margin-top:8vh;-webkit-mask-image:radial-gradient(ellipse 72% 72%,#000 82%,transparent);mask-image:radial-gradient(ellipse 72% 72%,#000 82%,transparent)}
+.full img.city{-webkit-mask-image:linear-gradient(transparent,#000 45%);mask-image:linear-gradient(transparent,#000 45%);margin-bottom:-24px}
+.full h2{font-size:1.7rem;margin:14px 0 0}
+#splash .go{margin-top:28px}
+#login input{background:#fff}#login .go{margin-top:22px}
+.radar{animation:p 1.6s infinite}.radar .ic{width:60px;height:60px}
+.stats .card h2{color:#FF8A24;font-size:1.35rem}
+</style></head><body><div id="msg" role="alert" hidden></div><div class="app"><header>إدارة مرحال</header><div id="gate" class="card">جاري التحميل...</div><div id="panel" hidden><div class="card" id="cfg"></div><div class="card" id="adddrv"></div><div id="drivers"></div><div id="rides"></div></div></div><script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const money=n=>Number(n).toLocaleString('en')+' د.ع';
+const say=t=>{$('msg').textContent=t||'';$('msg').hidden=!t;if(t)setTimeout(()=>$('msg').hidden=true,6000)};
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const tel=p=>`<a class="call" href="tel:${esc(String(p||'').replace(/[^0-9+]/g,''))}">📞 اتصال ${esc(p)}</a>`;
+const okPhone=p=>/^(\+964|0)7\d{9}$/.test(p);
+let db,me,busy=false,tab='home',last='';
+function makeMap(){if(!window.L)return null;const m=L.map('map',{attributionControl:true}).setView([33.425,43.3],13);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);return m}
+const svg=p=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const I={home:svg('<path d="M3 11l9-8 9 8M5 10v10h14V10"/>'),trips:svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),me:svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>'),earn:svg('<path d="M3 6h16a2 2 0 012 2v10H5a2 2 0 01-2-2zM16 13h2"/>'),car:svg('<path d="M3 16v-4l2-5h14l2 5v4zM3 12h18M6 16v3M18 16v3"/><path d="M7 14h.01M17 14h.01"/>')};
+document.querySelectorAll('nav button').forEach(b=>b.querySelector('i').innerHTML=I[b.dataset.tab]);
+const dot=(ll,m)=>L.circleMarker(ll,{radius:10,color:'#fff',weight:3,fillColor:'#FF8A24',fillOpacity:1}).addTo(m);
+function put(id,html){const el=$(id);if(el.dataset.h!==html){el.dataset.h=html;el.innerHTML=html}}
+async function call(fn,args){const {error}=await db.rpc(fn,args);if(error)say(error.message);await refresh()}
+function go(t){tab=t;document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.tab==t?'on':'');document.querySelectorAll('[data-page]').forEach(p=>p.hidden=p.dataset.page!=t);if(t=='home'&&map)setTimeout(()=>map.invalidateSize(),50);refresh()}
+async function start(){
+ if(!window.supabase)return say('ما تحمّلت المكتبة، تأكد من الإنترنت');
+ db=supabase.createClient('https://nibngozxjbsogbwptpln.supabase.co','sb_publishable_usSUhjkxTxrmS_RVPBQ-Uw_MUm7a2Iv');
+ let {data:{session}}=await db.auth.getSession();
+ if(!session){const r=await db.auth.signInAnonymously();if(r.error)return say('فشل الدخول: '+r.error.message);session=r.data.session}
+ me=session.user.id;await refresh();setInterval(refresh,3000);
+}
+let map=null,types=[],built=false;
+const st={waiting:'قيد البحث',accepted:'جارية',done:'مكتملة',cancelled:'ملغاة'};
+const options=sel=>types.map(t=>`<option value="${t.key}" ${t.key==sel?'selected':''}>${esc(t.name)}</option>`).join('');
+async function refresh(){
+ if(!me||busy)return;busy=true;
+ try{
+  const a=await db.from('admins').select().eq('id',me);if(a.error)throw a.error;
+  if(!a.data.length){put('gate',`<h2>هذا الجهاز مو مدير بعد</h2><p>دز هذا الرمز للتفعيل:</p><code>${me}</code>`);return}
+  $('gate').hidden=true;$('panel').hidden=false;
+  const [t,c,d,r]=await Promise.all([db.from('vehicle_types').select().order('sort'),db.from('settings').select().eq('id',1),db.from('drivers').select().order('name'),db.from('rides').select().order('id',{ascending:false}).limit(100)]);
+  for(const x of [t,c,d,r])if(x.error)throw x.error;
+  types=t.data;
+  if(!built){built=true;const s=c.data[0];
+   put('cfg',`<h2>الإعدادات</h2><label>نسبة الأجرة %<input id="commission" type="number" min="0" max="50" value="${s.commission}"></label><label>رقم الدعم<input id="support" dir="ltr" value="${esc(s.support_phone)}"></label><label>رقم الشرطة<input id="police" dir="ltr" value="${esc(s.police_phone)}"></label><h2 style="margin-top:14px">الأسعار (دينار)</h2>${types.map(v=>`<p><b>${esc(v.name)}</b></p><div class="row"><label><small>فتح العداد</small><input id="base_${v.key}" type="number" min="0" value="${v.base}"></label><label><small>سعر الكيلومتر</small><input id="km_${v.key}" type="number" min="1" value="${v.per_km}"></label></div>`).join('')}<button class="go" id="savecfg">حفظ</button>`);
+   put('adddrv',`<h2>تفعيل سائق</h2><input id="did" dir="ltr" placeholder="رمز السائق"><input id="dname" placeholder="اسم السائق"><select id="dveh">${options('taxi')}</select><button class="go" id="add">تفعيل / تحديث</button>`);
+  }
+  put('drivers',`<div class="card"><h2>السواق (${d.data.length})</h2>${d.data.map(x=>`<div class="line"><span>${esc(x.name)}</span><b>${esc((types.find(v=>v.key==x.vehicle)||{}).name)}</b></div>`).join('')}</div>`);
+  const done=r.data.filter(x=>x.status=='done');
+  put('rides',`<div class="card"><h2>الرحلات</h2><p>مكتملة: ${done.length} - عمولتك: ${money(done.reduce((s,x)=>s+(x.commission||0),0))}</p><small>آخر 100 رحلة</small></div>`+r.data.map(x=>`<div class="card"><b>رحلة #${x.id}</b> - ${st[x.status]}<p><small>${new Date(x.created_at).toLocaleString('ar-IQ')}</small></p><p>الزبون: ${esc(x.rider_name)} <span dir="ltr">${esc(x.rider_phone)}</span></p><p>السائق: ${esc(x.driver_name||'—')} <span dir="ltr">${esc(x.driver_phone)}</span></p><p>${esc(x.driver_car)}</p><p>${esc(x.pickup)} ← ${esc(x.destination)}</p><p>${esc(x.car_type)} - ${x.distance_km??'?'} كم - ${money(x.price)} - العمولة ${money(x.commission||0)}</p></div>`).join(''));
+ }catch(e){say('صار خطأ: '+e.message)}finally{busy=false}
+}
+const done=(res,msg)=>say(res.error?res.error.message:!res.data.length?'ما انحفظ':msg);
+document.addEventListener('click',async e=>{
+ const id=e.target.id;
+ if(id=='savecfg'){
+  let res=await db.from('settings').update({commission:+$('commission').value,support_phone:$('support').value.trim(),police_phone:$('police').value.trim()}).eq('id',1).select();
+  for(const v of types){if(res.error)break;res=await db.from('vehicle_types').update({base:+$('base_'+v.key).value,per_km:+$('km_'+v.key).value}).eq('key',v.key).select()}
+  done(res,'انحفظ ✓');
+ }
+ if(id=='add'){
+  const did=$('did').value.trim(),name=$('dname').value.trim();if(!did||!name)return say('اكتب الرمز والاسم');
+  done(await db.from('drivers').upsert({id:did,name,vehicle:$('dveh').value}).select(),'تم التفعيل ✓');refresh();
+ }
+});
+start();
+</script></body></html>

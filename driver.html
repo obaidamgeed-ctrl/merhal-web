@@ -104,12 +104,15 @@ function share(id){
  if(watch!=null||!navigator.geolocation)return;
  watch=navigator.geolocation.watchPosition(p=>{if(!active||Date.now()-sent<4000)return;sent=Date.now();db.rpc('set_driver_location',{ride:active,lat:p.coords.latitude,lng:p.coords.longitude}).then(({error})=>{if(error)say(error.message)})},()=>say('اسمح بالموقع حتى يشوفك الراكب'),{enableHighAccuracy:true,maximumAge:3000});
 }
+let cfg={};
+const sos=()=>`<div class="row">${cfg.police_phone?`<a class="call" style="flex:1;background:#c62828" href="tel:${esc(cfg.police_phone)}">🚨 الشرطة</a>`:''}${cfg.support_phone?`<a class="call" style="flex:1;background:#c62828" href="tel:${esc(cfg.support_phone)}">🆘 الدعم</a>`:''}</div>`;
 let user=load('merhal_driver'),online=true,map,marks=[],shown='',skip=[],period=1;
 function enter(){$('login').hidden=true;if(map)setTimeout(()=>map.invalidateSize(),50);put('profile',`<h2>حسابي</h2><p>${esc(user.name)}</p><p dir="ltr">${esc(user.phone)}</p><p>${esc(user.car)} - ${esc(user.plate)}</p><button id="out">تعديل المعلومات</button>`)}
 function drawOnline(){$('online').textContent=online?'🟢 متصل - جاهز لاستقبال الطلبات':'⚪ غير متصل - اضغط للاتصال';$('online').className=online?'go':''}
 function mark(list){if(!map)return;const pts=list.filter(r=>r.pickup_lat!=null&&r.pickup_lng!=null),key=pts.map(r=>r.id).join();if(key==shown)return;shown=key;marks.forEach(m=>m.remove());marks=pts.map(r=>dot([r.pickup_lat,r.pickup_lng],map));if(pts.length){map.invalidateSize();map.fitBounds(pts.map(r=>[r.pickup_lat,r.pickup_lng]),{maxZoom:16,padding:[30,30]})}}
+const to=r=>r.status=='accepted'&&r.dest_lat!=null?`<a class="call" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${+r.dest_lat},${+r.dest_lng}">🏁 الطريق إلى الوجهة</a>`:'';
 const nav=r=>r.pickup_lat!=null?`<a class="call" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${+r.pickup_lat},${+r.pickup_lng}">🧭 الطريق إلى الراكب</a>`:'';
-const card=r=>`<div class="card"><h2>${r.status=='waiting'?'طلب جديد':'رحلتك الحالية'}</h2><div class="line"><span>نقطة الانطلاق</span><b>${esc(r.pickup)}</b></div><div class="line"><span>الوجهة</span><b>${esc(r.destination)}</b></div><div class="line"><span>الأجرة</span><b>${money(r.price)}</b></div>${r.status=='accepted'?`<p>الراكب: ${esc(r.rider_name)}</p>${tel(r.rider_phone)}`:''}${nav(r)}${r.status=='waiting'?`<button class="go" data-take="${r.id}">قبول الطلب</button><button data-skip="${r.id}">رفض</button>`:`<p><small>خلي هذه الصفحة مفتوحة حتى يشوفك الراكب</small></p><button class="go" data-finish="${r.id}">أنهيت الرحلة</button>`}</div>`;
+const card=r=>`<div class="card"><h2>${r.status=='waiting'?'طلب جديد':'رحلتك الحالية'} #${r.id}</h2><p><small>${esc(r.car_type)} - ${r.distance_km??'?'} كم</small></p><div class="line"><span>نقطة الانطلاق</span><b>${esc(r.pickup)}</b></div><div class="line"><span>الوجهة</span><b>${esc(r.destination)}</b></div><div class="line"><span>الأجرة</span><b>${money(r.price)}</b></div>${r.status=='accepted'?`<p>الراكب: ${esc(r.rider_name)}</p>${tel(r.rider_phone)}${sos()}`:''}${nav(r)}${to(r)}${r.status=='waiting'?`<button class="go" data-take="${r.id}">قبول الطلب</button><button data-skip="${r.id}">رفض</button>`:`<p><small>خلي هذه الصفحة مفتوحة حتى يشوفك الراكب</small></p><button class="go" data-finish="${r.id}">أنهيت الرحلة</button>`}</div>`;
 async function refresh(){
  if(!me||busy)return;busy=true;
  try{
@@ -118,6 +121,7 @@ async function refresh(){
   if(!ok){put('pending',`<h2>طلبك قيد المراجعة</h2><p>دز هذا الرمز للمشرف حتى يفعّلك:</p><code>${me}</code>`);return}
   if(was&&map)map.invalidateSize();
   const mine=await db.from('rides').select().eq('driver_id',me).order('id',{ascending:false}).limit(1000);if(mine.error)throw mine.error;
+  const c=await db.from('settings').select().eq('id',1);if(c.data)cfg=c.data[0]||{};
   const current=mine.data.filter(r=>r.status=='accepted');
   let waiting=[];
   if(online&&!current.length){const w=await db.from('rides').select().eq('status','waiting').order('id').limit(20);if(w.error)throw w.error;waiting=w.data.filter(r=>!skip.includes(r.id))}
@@ -127,9 +131,9 @@ async function refresh(){
   const done=mine.data.filter(r=>r.status=='done'),day=x=>new Date(x).toDateString(),now=new Date();
   const sum=a=>a.reduce((s,r)=>s+r.price,0),todays=done.filter(r=>day(r.created_at)==now.toDateString());
   $('count').textContent=todays.length;$('today').textContent=money(sum(todays));
-  const sel=done.filter(r=>period==1?day(r.created_at)==now.toDateString():now-new Date(r.created_at)<period*864e5),total=sum(sel);
+  const sel=done.filter(r=>period==1?day(r.created_at)==now.toDateString():now-new Date(r.created_at)<period*864e5),total=sum(sel),fees=sel.reduce((a,r)=>a+(r.commission||0),0);
   const days=[...Array(7)].map((_,i)=>{const x=new Date(now-(6-i)*864e5).toDateString();return sum(done.filter(r=>day(r.created_at)==x))}),max=Math.max(1,...days);
-  put('earn',`<div class="card"><div class="row">${[[1,'اليوم'],[7,'الأسبوع'],[30,'الشهر']].map(p=>`<button data-period="${p[0]}" class="${period==p[0]?'go':''}">${p[1]}</button>`).join('')}</div><p style="text-align:center">إجمالي الأجرة</p><h2 style="text-align:center">${money(total)}</h2><small>آخر 7 أيام</small><div class="bars">${days.map(v=>`<i style="height:${v/max*100}%"></i>`).join('')}</div><div class="line"><span>عدد الرحلات</span><b>${sel.length}</b></div><div class="line"><span>العمولة (10%)</span><b>${money(total*.1)}</b></div><div class="line"><span>صافي الأرباح</span><b>${money(total*.9)}</b></div></div>`);
+  put('earn',`<div class="card"><div class="row">${[[1,'اليوم'],[7,'الأسبوع'],[30,'الشهر']].map(p=>`<button data-period="${p[0]}" class="${period==p[0]?'go':''}">${p[1]}</button>`).join('')}</div><p style="text-align:center">إجمالي الأجرة</p><h2 style="text-align:center">${money(total)}</h2><small>آخر 7 أيام</small><div class="bars">${days.map(v=>`<i style="height:${v/max*100}%"></i>`).join('')}</div><div class="line"><span>عدد الرحلات</span><b>${sel.length}</b></div><div class="line"><span>العمولة</span><b>${money(fees)}</b></div><div class="line"><span>صافي الأرباح</span><b>${money(total-fees)}</b></div></div>`);
  }catch(e){say('صار خطأ: '+e.message)}finally{busy=false}
 }
 document.addEventListener('click',e=>{
