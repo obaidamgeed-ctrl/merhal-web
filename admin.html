@@ -84,6 +84,20 @@ body:has(section[data-page=home]:not([hidden]) #work:not([hidden]) #chip) header
 <script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+/* draggable bottom sheets */
+(()=>{const SEL='#s-home,#order .sheet,#trip,#sheet';let el=null,y0=0,h0=0,moved=false,MIN=64;
+ const low=e=>{const n=document.querySelector('nav'),b=e.getBoundingClientRect(),q=n&&n.getBoundingClientRect();return 64+(q&&q.height&&q.top<b.bottom?b.bottom-q.top:0)};
+ const find=t=>{const e=t.closest&&t.closest(SEL);return e&&!(e.id=='sheet'&&!e.querySelector('.card'))?e:null};
+ addEventListener('touchstart',ev=>{const e=find(ev.target),y=ev.touches[0].clientY;if(!e||y-e.getBoundingClientRect().top>44){el=null;return}
+  el=e;y0=y;MIN=low(e);h0=e.getBoundingClientRect().height;moved=false;if(!e.classList.contains('small'))e.dataset.full=h0},{passive:true});
+ addEventListener('touchmove',ev=>{if(!el)return;const d=ev.touches[0].clientY-y0;if(!moved&&Math.abs(d)<6)return;ev.preventDefault();moved=true;
+  el.classList.add('small');el.scrollTop=0;el.style.setProperty('max-height',Math.max(MIN,Math.min(+el.dataset.full,h0-d))+'px','important')},{passive:false});
+ const open=e=>{e.classList.remove('small');e.style.removeProperty('max-height')};
+ const shut=e=>{e.classList.add('small');e.scrollTop=0;e.style.setProperty('max-height',MIN+'px','important')};
+ addEventListener('touchend',ev=>{if(!el)return;const e=el;el=null;const d=ev.changedTouches[0].clientY-y0;
+  if(!moved){if(!ev.target.closest('button,a,input,select,label'))e.classList.contains('small')?open(e):shut(e);return}
+  d>40?shut(e):d<-40?open(e):h0<=MIN+1?shut(e):open(e)});
+})();
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const money=n=>Number(n).toLocaleString('en')+' د.ع';

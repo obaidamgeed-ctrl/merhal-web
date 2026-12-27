@@ -119,7 +119,7 @@ input,select{background:var(--soft);border:1.5px solid transparent;border-radius
 #login{background:#fff;color:var(--ink);text-align:right;padding-top:48px}#login h2{font-size:1.8rem;color:var(--ink)}#login p{color:var(--mute)}#login input{background:var(--soft);color:var(--ink)}#login p a,#login small a{color:var(--ink)}
 #login button:not(.go){background:var(--soft);color:var(--ink);border:0}
 #order h2{color:var(--ink)}
-body .full:not(#login) h1,body .full:not(#login) h2{color:#fff}body #otp input{background:#fff;color:var(--ink)}body .full:not(#login) b{color:#fff}
+body .full:not(#login) h1,body .full:not(#login) h2{color:#fff}body #otp input{background:#fff;color:var(--ink)}body .full:not(#login) b{color:#fff}body #s-home::before,body #order .sheet::before,body #trip .card:first-child::before,body #sheet:has(.card)::before{content:'';display:block;position:sticky;top:0;z-index:5;width:46px;height:5px;margin:0 auto 8px;border-radius:3px;background:#c3cce0;pointer-events:auto} body #s-home.small>:not(h1){visibility:hidden} body #s-home.small,body #order .sheet.small,body #trip.small,body #sheet.small{overflow:hidden!important;min-height:0!important} 
 body section[data-page=wallet]:has(#wbal){padding-top:64px}#wallet{margin:0 14px}body .call{background:var(--ink)}.types button.on{background:var(--ink);border-color:var(--ink)}
 body:has(#list .card) #online,body:has(#list .card) #state,body:has(#list .card) #gps{display:none}body:has(#list .card) #sheet{bottom:10px;max-height:72vh;overscroll-behavior:contain}#list .pic{width:60px;height:60px;margin:6px auto}#list .pic::after{font-size:28px}
 #chip b{color:var(--ink);display:flex;gap:8px;align-items:center;justify-content:center}#gps{color:var(--ink);border:0}
@@ -188,6 +188,20 @@ body #menu .money{grid-column:1/-1;position:relative;text-align:right;border:0;m
 <script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+/* draggable bottom sheets */
+(()=>{const SEL='#s-home,#order .sheet,#trip,#sheet';let el=null,y0=0,h0=0,moved=false,MIN=64;
+ const low=e=>{const n=document.querySelector('nav'),b=e.getBoundingClientRect(),q=n&&n.getBoundingClientRect();return 64+(q&&q.height&&q.top<b.bottom?b.bottom-q.top:0)};
+ const find=t=>{const e=t.closest&&t.closest(SEL);return e&&!(e.id=='sheet'&&!e.querySelector('.card'))?e:null};
+ addEventListener('touchstart',ev=>{const e=find(ev.target),y=ev.touches[0].clientY;if(!e||y-e.getBoundingClientRect().top>44){el=null;return}
+  el=e;y0=y;MIN=low(e);h0=e.getBoundingClientRect().height;moved=false;if(!e.classList.contains('small'))e.dataset.full=h0},{passive:true});
+ addEventListener('touchmove',ev=>{if(!el)return;const d=ev.touches[0].clientY-y0;if(!moved&&Math.abs(d)<6)return;ev.preventDefault();moved=true;
+  el.classList.add('small');el.scrollTop=0;el.style.setProperty('max-height',Math.max(MIN,Math.min(+el.dataset.full,h0-d))+'px','important')},{passive:false});
+ const open=e=>{e.classList.remove('small');e.style.removeProperty('max-height')};
+ const shut=e=>{e.classList.add('small');e.scrollTop=0;e.style.setProperty('max-height',MIN+'px','important')};
+ addEventListener('touchend',ev=>{if(!el)return;const e=el;el=null;const d=ev.changedTouches[0].clientY-y0;
+  if(!moved){if(!ev.target.closest('button,a,input,select,label'))e.classList.contains('small')?open(e):shut(e);return}
+  d>40?shut(e):d<-40?open(e):h0<=MIN+1?shut(e):open(e)});
+})();
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const money=n=>Number(n).toLocaleString('en')+' د.ع';
