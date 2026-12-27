@@ -198,6 +198,7 @@ function loadGoogle(){return gp||(gp=new Promise((ok,no)=>{
  sc.src=`https://maps.googleapis.com/maps/api/js?key=${GK}&language=ar&region=IQ&loading=async&callback=gReady`;
  document.head.append(sc);setTimeout(no,8000)}))}
 function mapLayer(m){
+ if(m.attributionControl&&m.attributionControl.setPrefix)m.attributionControl.setPrefix(false);
  if(gdead)return baseLayer(m);
  loadGoogle().then(()=>{
   if(gdead)return baseLayer(m);
