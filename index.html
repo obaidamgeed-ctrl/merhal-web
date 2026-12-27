@@ -95,7 +95,8 @@ input,select{background:var(--soft);border:1.5px solid transparent;border-radius
 #login{background:#fff;color:var(--ink);text-align:right;padding-top:48px}#login h2{font-size:1.8rem;color:var(--ink)}#login p{color:var(--mute)}#login input{background:var(--soft);color:var(--ink)}#login p a,#login small a{color:var(--ink)}
 #login button:not(.go){background:var(--soft);color:var(--ink);border:0}
 #order h2{color:var(--ink)}
-body section[data-page=wallet]{padding-top:64px}body .call{background:var(--ink)}.types button.on{background:var(--ink);border-color:var(--ink)}
+body section[data-page=wallet]:has(#wbal){padding-top:64px}#wallet{margin:0 14px}body .call{background:var(--ink)}.types button.on{background:var(--ink);border-color:var(--ink)}
+body:has(#list .card) #online,body:has(#list .card) #state,body:has(#list .card) #gps{display:none}body:has(#list .card) #sheet{bottom:10px;max-height:72vh;overscroll-behavior:contain}#list .pic{width:60px;height:60px;margin:6px auto}#list .pic::after{font-size:28px}
 #chip b{color:var(--ink);display:flex;gap:8px;align-items:center;justify-content:center}#gps{color:var(--ink);border:0}
 #chip,#state,#ava,#bell,#gps{box-shadow:0 2px 16px #0000001f}
 body #s-home .brand{display:block;color:var(--acc);font-weight:700;font-size:1rem;margin-top:8px}body #s-home h1{text-align:right;font-size:1.9rem;margin:6px 0 18px;color:var(--ink)}
