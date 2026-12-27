@@ -74,14 +74,15 @@ nav button{color:#8894ad;opacity:1}nav button.on{background:none;color:#FF8A24}h
   <div class="row"><button id="mpick" class="go">١. الانطلاق</button><button id="mdest">٢. الوجهة</button></div><button id="here">📍 موقعي الحالي</button><small id="picked">المس الخريطة لتحديد الانطلاق ثم الوجهة</small><input id="find" placeholder="🔍 دوّر على مكان بالاسم" maxlength="60" autocomplete="off"><div id="found" class="found"></div>
   <input id="from" placeholder="وصف مكان الانطلاق (مثلاً: شارع 60)" maxlength="100">
   <input id="to" placeholder="حدد وجهتك" maxlength="100">
-  <div class="row types" id="types"></div><h2 id="quote" style="text-align:center;margin-top:12px"></h2><button class="go" id="ask">اطلب رحلة الآن</button></div></div>
+  <div class="row types" id="types"></div><h2 id="quote" style="text-align:center;margin-top:12px"></h2><div class="row"><button data-pay="cash" class="go">💵 كاش</button><button data-pay="wallet">👛 المحفظة</button></div><button class="go" id="ask">اطلب رحلة الآن</button></div></div>
  <div id="live" class="map" hidden></div>
  <div id="trip"></div>
 </section>
 <section data-page="trips" hidden><div id="history"></div></section>
+<section data-page="wallet" hidden><div id="wbal"></div><div class="card"><h2>شحن المحفظة</h2><p>١. حوّل المبلغ على الماستر:</p><div id="mcard"></div><p>٢. اكتب المبلغ واسم المرسل أو رقم العملية، وننتظر موافقة الإدارة</p><input id="tamount" type="number" inputmode="numeric" placeholder="المبلغ بالدينار"><input id="tref" placeholder="اسم المرسل أو رقم العملية" maxlength="80"><button class="go" id="topup">حوّلت المبلغ</button></div><div id="wlist"></div></section>
 <section data-page="me" hidden><div class="card" id="profile"></div></section>
 </div>
-<nav><button data-tab="home" class="on"><i></i><br>الرئيسية</button><button data-tab="trips"><i></i><br>رحلاتي</button><button data-tab="me"><i></i><br>حسابي</button></nav><script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<nav><button data-tab="home" class="on"><i></i><br>الرئيسية</button><button data-tab="wallet"><i></i><br>محفظتي</button><button data-tab="trips"><i></i><br>رحلاتي</button><button data-tab="me"><i></i><br>حسابي</button></nav><script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -135,7 +136,7 @@ function drawPlaces(m,list){
  list.forEach(x=>L.circleMarker([x.lat,x.lng],{radius:4,color:'#173B75',fillOpacity:1,interactive:false}).bindTooltip(esc(x.name),{permanent:true,direction:'top',className:'pl'}).addTo(m.pl));}
 function makeMap(){if(!window.L)return null;const m=L.map('map',{attributionControl:true}).setView([33.425,43.3],13);baseLayer(m);const z=()=>m.getContainer().classList.toggle('near',m.getZoom()>=13);m.on('zoomend',z);z();return m}
 const svg=p=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
-const I={home:svg('<path d="M3 11l9-8 9 8M5 10v10h14V10"/>'),trips:svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),me:svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>'),earn:svg('<path d="M3 6h16a2 2 0 012 2v10H5a2 2 0 01-2-2zM16 13h2"/>'),car:svg('<path d="M3 16v-4l2-5h14l2 5v4zM3 12h18M6 16v3M18 16v3"/><path d="M7 14h.01M17 14h.01"/>')};
+const I={wallet:svg('<path d="M3 6h16a2 2 0 012 2v10H5a2 2 0 01-2-2zM16 13h2"/>'),home:svg('<path d="M3 11l9-8 9 8M5 10v10h14V10"/>'),trips:svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),me:svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>'),earn:svg('<path d="M3 6h16a2 2 0 012 2v10H5a2 2 0 01-2-2zM16 13h2"/>'),car:svg('<path d="M3 16v-4l2-5h14l2 5v4zM3 12h18M6 16v3M18 16v3"/><path d="M7 14h.01M17 14h.01"/>')};
 document.querySelectorAll('nav button').forEach(b=>b.querySelector('i').innerHTML=I[b.dataset.tab]);
 const dot=(ll,m)=>L.circleMarker(ll,{radius:10,color:'#fff',weight:3,fillColor:'#FF8A24',fillOpacity:1}).addTo(m);
 function put(id,html){const el=$(id);if(el.dataset.h!==html){el.dataset.h=html;el.innerHTML=html}}
@@ -149,7 +150,8 @@ async function start(){
  authUser=session.user;me=session.user.id;await refresh();setInterval(refresh,3000);
 }
 
-let types=[],dest,dpin,mode='pick',cfg={},places=[];
+let types=[],dest,dpin,mode='pick',cfg={},places=[],pay='cash',balance=0;
+const payName=p=>p=='wallet'?'من المحفظة':'كاش';
 const norm=s=>s.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').toLowerCase();
 function search(){const q=norm($('find').value.trim());put('found',q?places.filter(x=>norm(x.name).includes(q)).slice(0,6).map(x=>`<button data-place="${x.id}">📍 ${esc(x.name)}</button>`).join('')||'<small>ماكو هيج اسم، المس الخريطة</small>':'')}
 document.addEventListener('input',e=>{if(e.target.id=='find')search()});
@@ -174,13 +176,21 @@ function pick(lat,lng){
  else{dest={lat,lng};if(dpin)dpin.remove();dpin=L.circleMarker([lat,lng],{radius:10,color:'#fff',weight:3,fillColor:'#173B75',fillOpacity:1}).addTo(map);$('picked').textContent='تم تحديد الوجهة ✓'}
  drawTypes();
 }
+async function wallet(){
+ const [w,t,l]=await Promise.all([db.from('wallets').select().eq('user_id',me),db.from('topups').select().eq('user_id',me).order('id',{ascending:false}).limit(10),db.from('wallet_ledger').select().eq('user_id',me).order('id',{ascending:false}).limit(20)]);
+ if(w.error||t.error||l.error)return;balance=w.data[0]?w.data[0].balance:0;
+ put('wbal',`<div class="card" style="text-align:center"><small>رصيد محفظتك</small><h2 style="color:#FF8A24">${money(balance)}</h2></div>`);
+ put('mcard',cfg.master_card?`<div class="card" style="text-align:center"><b dir="ltr" style="font-size:1.2rem">${esc(cfg.master_card)}</b><br><button id="copycard">نسخ الرقم</button></div>`:'<p><b>رقم التحويل غير متوفر بعد، تواصل ويا الدعم</b></p>');
+ const st={pending:'قيد المراجعة',approved:'تمت ✓',rejected:'مرفوض'};
+ put('wlist',(t.data.length?'<div class="card"><h2>طلبات الشحن</h2>'+t.data.map(x=>`<div class="line"><span>${money(x.amount)}</span><b>${st[x.status]}</b></div>`).join('')+'</div>':'')+(l.data.length?'<div class="card"><h2>الحركات</h2>'+l.data.map(x=>`<div class="line"><span>${esc(x.reason)}</span><b dir="ltr">${x.amount>0?'+':''}${money(x.amount)}</b></div>`).join('')+'</div>':''));
+}
 async function config(){const p=await db.from('places').select().order('name');if(p.data){places=p.data;drawPlaces(map,places)}const [t,c]=await Promise.all([db.from('vehicle_types').select().order('sort'),db.from('settings').select().eq('id',1)]);if(t.data){types=t.data;drawTypes()}if(c.data)cfg=c.data[0]||{}}
 const sos=()=>`<div class="row">${cfg.police_phone?`<a class="call" style="flex:1;background:#c62828" href="tel:${esc(cfg.police_phone)}">🚨 الشرطة</a>`:''}${cfg.support_phone?`<a class="call" style="flex:1;background:#c62828" href="tel:${esc(cfg.support_phone)}">🆘 الدعم</a>`:''}</div>`;
 function enter(){$('login').hidden=true;if(map)setTimeout(()=>map.invalidateSize(),50);put('profile',`<h2>حسابي</h2><p>${esc(user.name)}</p><p dir="ltr">${esc(user.phone)}</p><button id="out">تعديل المعلومات</button>`)}
 async function refresh(){
  if(!me||busy)return;busy=true;
  try{
-  await config();
+  await config();await wallet();
   const {data,error}=await db.from('rides').select().eq('rider_id',me).order('id',{ascending:false}).limit(20);
   if(error)throw error;
   const r=data[0],show=r&&(r.status=='waiting'||r.status=='accepted'||(r.status=='done'&&r.id>seen));
@@ -188,8 +198,8 @@ async function refresh(){
   track(show?r:null);
   if(!show)put('trip','');
   else if(r.status=='waiting')put('trip',`<div class="card" style="text-align:center"><div class="radar">${I.car}</div><h2>جاري البحث عن سائق قريب...</h2><p>${esc(r.destination)} - ${money(r.price)}</p><button data-cancel="${r.id}">إلغاء الطلب</button></div>`);
-  else if(r.status=='accepted')put('trip',`<div class="card"><h2>رحلة رقم ${r.id}</h2><p><b>الكابتن ${esc(r.driver_name)}</b></p><p>${esc(r.driver_car)}</p>${tel(r.driver_phone)}${sos()}<div class="line"><span>الوجهة</span><b>${esc(r.destination)}</b></div><div class="line"><span>الأجرة (كاش)</span><b>${money(r.price)}</b></div><button class="blue">${r.driver_lat!=null?'السائق بالطريق إليك 🚕':'بانتظار موقع السائق...'}</button></div>`);
-  else put('trip',`<div class="card" style="text-align:center"><div class="check">✓</div><h2>تمت الرحلة</h2><p>شكراً لاستخدامك تكسي مرحال</p><div class="line"><span>الأجرة</span><b>${money(r.price)}</b></div><p>قيّم السائق</p><div class="stars">${[1,2,3,4,5].map(n=>`<button data-rate="${n}" data-id="${r.id}" aria-label="${n} نجوم">${n<=(r.rating||0)?'★':'☆'}</button>`).join('')}</div><button class="go" data-ok="${r.id}">تم</button></div>`);
+  else if(r.status=='accepted')put('trip',`<div class="card"><h2>رحلة رقم ${r.id}</h2><p><b>الكابتن ${esc(r.driver_name)}</b></p><p>${esc(r.driver_car)}</p>${tel(r.driver_phone)}${sos()}<div class="line"><span>الوجهة</span><b>${esc(r.destination)}</b></div><div class="line"><span>الأجرة (${payName(r.pay)})</span><b>${money(r.price)}</b></div><button class="blue">${r.driver_lat!=null?'السائق بالطريق إليك 🚕':'بانتظار موقع السائق...'}</button></div>`);
+  else put('trip',`<div class="card" style="text-align:center"><div class="check">✓</div><h2>تمت الرحلة</h2><p>شكراً لاستخدامك تكسي مرحال</p><div class="line"><span>الأجرة (${payName(r.pay)})</span><b>${money(r.price)}</b></div><p>قيّم السائق</p><div class="stars">${[1,2,3,4,5].map(n=>`<button data-rate="${n}" data-id="${r.id}" aria-label="${n} نجوم">${n<=(r.rating||0)?'★':'☆'}</button>`).join('')}</div><button class="go" data-ok="${r.id}">تم</button></div>`);
   const st={waiting:'قيد البحث',accepted:'جارية',done:'مكتملة',cancelled:'ملغاة'};
   put('history',data.length?data.map(x=>`<div class="card"><small>رحلة رقم ${x.id} - ${esc(x.car_type)}</small><br><b>${esc(x.destination)}</b><p>${money(x.price)} - ${st[x.status]}</p><small>${new Date(x.created_at).toLocaleString('ar-IQ')}</small></div>`).join(''):'<div class="card">ماكو رحلات بعد.</div>');
  }catch(e){say('صار خطأ: '+e.message)}finally{busy=false}
@@ -200,6 +210,9 @@ document.addEventListener('click',async e=>{
  if(b.id=='enter'){const name=$('name').value.trim(),phone=$('phone').value.trim();if(!name||!okPhone(phone))return say('اكتب اسمك ورقم صحيح مثل 07712345678');if(!await verifyPhone(phone))return;user={name,phone};save('merhal_rider',user);enter();refresh()}
  if(b.id=='out'){$('name').value=user.name;$('phone').value=user.phone;$('login').hidden=false;go('home')}
  if(d.place)choose(+d.place);
+ if(d.pay){pay=d.pay;document.querySelectorAll('[data-pay]').forEach(x=>x.className=x.dataset.pay==pay?'go':'')}
+ if(b.id=='copycard'){try{await navigator.clipboard.writeText(cfg.master_card);say('انتسخ الرقم')}catch(e){say('انسخه يدوياً')}}
+ if(b.id=='topup'){const n=Math.round(+$('tamount').value),ref=$('tref').value.trim();if(!n||!ref)return say('اكتب المبلغ واسم المرسل');b.disabled=true;const {error}=await db.rpc('request_topup',{p_amount:n,p_ref:ref});b.disabled=false;if(error)return say(error.message);$('tamount').value='';$('tref').value='';say('وصل طلبك، ننتظر موافقة الإدارة');refresh()}
  if(d.tab)go(d.tab);
  if(d.kind){kind=+d.kind;drawTypes()}
  if(b.id=='mpick')setMode('pick');
@@ -208,8 +221,9 @@ document.addEventListener('click',async e=>{
  if(b.id=='ask'){
   if(!me)return say('بعده ما اتصل، حدّث الصفحة');if(!spot||!dest)return say('حدد الانطلاق والوجهة على الخريطة');if(!types[kind])return say('انتظر تحميل الأسعار');
   const to=$('to').value.trim();if(!to)return say('اكتب وجهتك');
+  if(pay=='wallet'&&balance<fare(types[kind]))return say('رصيد المحفظة ما يكفي، اشحنها أو اختار كاش');
   b.disabled=true;const t=types[kind];
-  const {error}=await db.from('rides').insert({pickup:$('from').value.trim()||'الموقع على الخريطة',destination:to,vehicle:t.key,car_type:t.name,price:fare(t),dest_lat:dest.lat,dest_lng:dest.lng,pickup_lat:spot.lat,pickup_lng:spot.lng,rider_name:user.name,rider_phone:user.phone});
+  const {error}=await db.from('rides').insert({pay,pickup:$('from').value.trim()||'الموقع على الخريطة',destination:to,vehicle:t.key,car_type:t.name,price:fare(t),dest_lat:dest.lat,dest_lng:dest.lng,pickup_lat:spot.lat,pickup_lng:spot.lng,rider_name:user.name,rider_phone:user.phone});
   b.disabled=false;if(error)say('ما انرسل الطلب: '+error.message);else refresh()}
  if(d.cancel)call('cancel_ride',{ride:+d.cancel});
  if(d.rate)call('rate_ride',{ride:+d.id,stars:+d.rate});
