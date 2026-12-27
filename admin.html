@@ -60,6 +60,7 @@ nav button{font-size:.8rem;padding:6px;opacity:.75}nav button.on{opacity:1;backg
 .stats .card h2{color:#FF8A24;font-size:1.35rem}
 .pl{font:600 11px sans-serif;padding:1px 5px}#map:not(.near) .pl{display:none}.found button{display:block;width:100%;text-align:right;margin:4px 0}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;position:sticky;top:0;background:#f4f7fd;z-index:1200}.tabs button{width:auto;flex:0 0 auto;margin:0;padding:8px 14px}.tabs button.on{background:#173B75;color:#fff}.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px}.tiles .card{margin:0;text-align:center}.tiles b{display:block;font-size:1.3rem;color:#FF8A24}.admin{padding-bottom:30px}
+#bell{position:fixed;top:8px;left:8px;width:auto;margin:0;padding:8px 12px;z-index:1600;background:#FF8A24;color:#fff;box-shadow:0 4px 14px #0003;font-size:.85rem}
 </style></head><body><div id="msg" role="alert" hidden></div><div class="app admin"><header>إدارة مرحال</header><div id="gate" class="card">جاري التحميل...</div>
 <div class="card" id="alogin" hidden><h2>دخول الإدارة</h2><p>اكتب رقم هاتفك المسجل بالإدارة</p><input id="aphone" type="tel" dir="ltr" placeholder="07XXXXXXXXX"><button class="go" id="alog">دخول برمز واتساب</button></div>
 <div id="panel" hidden><div class="tabs"><button data-atab="home" class="on">الرئيسية</button><button data-atab="support" class="">الدعم</button><button data-atab="rides" class="">الرحلات</button><button data-atab="drivers" class="">السواق</button><button data-atab="apps" class="">الطلبات</button><button data-atab="places" class="">الأماكن</button><button data-atab="settings" class="">الإعدادات</button><button data-atab="staff" class="">الموظفين</button></div>
@@ -131,12 +132,31 @@ const dot=(ll,m)=>L.circleMarker(ll,{radius:10,color:'#fff',weight:3,fillColor:'
 function put(id,html){const el=$(id);if(el.dataset.h!==html){el.dataset.h=html;el.innerHTML=html}}
 async function call(fn,args){const {error}=await db.rpc(fn,args);if(error)say(error.message);await refresh()}
 function go(t){tab=t;document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.tab==t?'on':'');document.querySelectorAll('[data-page]').forEach(p=>p.hidden=p.dataset.page!=t);if(t=='home'&&map)setTimeout(()=>map.invalidateSize(),50);refresh()}
+const APP=location.pathname.endsWith('driver.html')?'driver':location.pathname.endsWith('admin.html')?'admin':'rider';
+const PUSH_KEY='BHRh_PrpmOY4hz4Rebqm0tQVx_c4e-SUAGHIjYpkl7_-jHJCu-8MnI1e5puYiNQ7txFp0J4kqMNnmCElcNLg0no';
+let audio;
+function beep(){try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300]);audio=audio||new AudioContext();audio.resume();[0,.35,.7].forEach(t=>{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.3;o.connect(g);g.connect(audio.destination);o.start(audio.currentTime+t);o.stop(audio.currentTime+t+.22)})}catch(e){}}
+async function subscribe(){
+ const reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;
+ const key=Uint8Array.from(atob(PUSH_KEY.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+ const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+ const {error}=await db.rpc('save_push',{p_app:APP,p_sub:sub.toJSON()});if(error)throw error;
+}
+const canPush=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+function bell(){
+ if(canPush()&&Notification.permission=='granted'){subscribe().catch(()=>{});return}
+ const b=document.createElement('button');b.id='bell';b.textContent='🔔 فعّل الإشعارات';
+ b.onclick=async()=>{beep();if(!canPush())return say('افتح الرابط بمتصفح Chrome حتى تشتغل الإشعارات');
+  if(await Notification.requestPermission()!='granted')return say('الإشعارات مرفوضة، اسمح بيها من إعدادات الموقع');
+  try{await subscribe();b.remove();say('تفعلت الإشعارات ✓')}catch(e){say('ما تفعلت: '+e.message)}};
+ document.body.appendChild(b);
+}
 async function start(){
  if(!window.supabase)return say('ما تحمّلت المكتبة، تأكد من الإنترنت');
  db=supabase.createClient('https://nibngozxjbsogbwptpln.supabase.co','sb_publishable_usSUhjkxTxrmS_RVPBQ-Uw_MUm7a2Iv');
  let {data:{session}}=await db.auth.getSession();
  if(!session){const r=await db.auth.signInAnonymously();if(r.error)return say('فشل الدخول: '+r.error.message);session=r.data.session}
- authUser=session.user;me=session.user.id;await refresh();setInterval(refresh,3000);
+ authUser=session.user;me=session.user.id;bell();await refresh();setInterval(refresh,3000);
 }
 let map=null,types=[],built=false,atab='home',role='';
 const st={waiting:'قيد البحث',accepted:'جارية',done:'مكتملة',cancelled:'ملغاة'};
