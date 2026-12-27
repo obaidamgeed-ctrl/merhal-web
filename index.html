@@ -94,7 +94,31 @@ const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return nu
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const tel=p=>`<a class="call" href="tel:${esc(String(p||'').replace(/[^0-9+]/g,''))}">📞 اتصال ${esc(p)}</a>`;
 const okPhone=p=>/^(\+964|0)7\d{9}$/.test(p);
-let db,me,busy=false,tab='home',last='';
+let db,me,authUser,busy=false,tab='home',last='';
+const intl=p=>'+964'+p.replace(/^(\+964|0)/,'');
+const isVerified=p=>!!(authUser&&authUser.phone_confirmed_at&&authUser.phone===intl(p).slice(1));
+const otpError=e=>/rate|seconds|too many/i.test(e.message+e.code)?'انتظر شوية وبعدين اطلب الرمز من جديد':/expired|invalid/i.test(e.message+e.code)?'الرمز غلط أو انتهت مدته':'ما انرسل الرمز، تأكد من الرقم وإنه بيه واتساب ('+e.message+')';
+async function verifyPhone(p){
+ if(!me){say('بعده ما اتصل، انتظر ثواني');return false}
+ if(isVerified(p))return true;
+ const phone=intl(p);let type='phone_change';
+ const send=async()=>{
+  if(type=='phone_change'){const r=await db.auth.updateUser({phone});if(!r.error)return null;if(!/exists|already/i.test(r.error.code+r.error.message))return r.error;type='sms'}
+  return (await db.auth.signInWithOtp({phone})).error};
+ const err=await send();if(err){say(otpError(err));return false}
+ return new Promise(done=>{
+  const box=document.createElement('div');box.className='full';box.id='otp';
+  box.innerHTML='<h2>رمز التأكيد</h2><p>دزينا رمز بالواتساب على <b dir="ltr">'+esc(phone)+'</b></p><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="------" dir="ltr" style="text-align:center;letter-spacing:8px;font-size:1.4rem"><button class="go" id="check">تأكيد</button><button id="again">إعادة إرسال الرمز</button><button id="back">تغيير الرقم</button>';
+  document.body.appendChild(box);
+  const q=s=>box.querySelector(s),finish=ok=>{box.remove();done(ok)};let sent=Date.now();
+  q('#back').onclick=()=>finish(false);
+  q('#again').onclick=async()=>{const w=60-Math.floor((Date.now()-sent)/1000);if(w>0)return say('انتظر '+w+' ثانية');sent=Date.now();const e=await send();say(e?otpError(e):'انرسل رمز جديد')};
+  q('#check').onclick=async()=>{const token=q('#code').value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');if(token.length!=6)return say('اكتب الرمز من 6 أرقام');
+   q('#check').disabled=true;const r=await db.auth.verifyOtp({phone,token,type});q('#check').disabled=false;
+   if(r.error)return say(otpError(r.error));
+   const g=await db.auth.getUser();authUser=g.data.user;me=authUser.id;finish(true)};
+ });
+}
 function baseLayer(m){
  const raster=()=>L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
  if(!window.maplibregl||!L.maplibreGL)return raster();
@@ -122,7 +146,7 @@ async function start(){
  db=supabase.createClient('https://nibngozxjbsogbwptpln.supabase.co','sb_publishable_usSUhjkxTxrmS_RVPBQ-Uw_MUm7a2Iv');
  let {data:{session}}=await db.auth.getSession();
  if(!session){const r=await db.auth.signInAnonymously();if(r.error)return say('فشل الدخول: '+r.error.message);session=r.data.session}
- me=session.user.id;await refresh();setInterval(refresh,3000);
+ authUser=session.user;me=session.user.id;await refresh();setInterval(refresh,3000);
 }
 
 let types=[],dest,dpin,mode='pick',cfg={},places=[];
@@ -172,8 +196,8 @@ async function refresh(){
 }
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(b.id=='begin'){$('splash').hidden=true;if(user)enter();else $('login').hidden=false}
- if(b.id=='enter'){const name=$('name').value.trim(),phone=$('phone').value.trim();if(!name||!okPhone(phone))return say('اكتب اسمك ورقم صحيح مثل 07712345678');user={name,phone};save('merhal_rider',user);enter()}
+ if(b.id=='begin'){$('splash').hidden=true;if(user&&isVerified(user.phone))enter();else{if(user){$('name').value=user.name;$('phone').value=user.phone}$('login').hidden=false}}
+ if(b.id=='enter'){const name=$('name').value.trim(),phone=$('phone').value.trim();if(!name||!okPhone(phone))return say('اكتب اسمك ورقم صحيح مثل 07712345678');if(!await verifyPhone(phone))return;user={name,phone};save('merhal_rider',user);enter();refresh()}
  if(b.id=='out'){$('name').value=user.name;$('phone').value=user.phone;$('login').hidden=false;go('home')}
  if(d.place)choose(+d.place);
  if(d.tab)go(d.tab);
