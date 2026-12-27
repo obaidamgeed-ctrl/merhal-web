@@ -79,7 +79,7 @@ nav button{color:#8894ad;opacity:1}nav button.on{background:none;color:#FF8A24}h
  <div id="trip"></div>
 </section>
 <section data-page="trips" hidden><div id="history"></div></section>
-<section data-page="wallet" hidden><div id="wbal"></div><div class="card"><h2>شحن المحفظة</h2><div id="wsup"></div><p>١. حوّل المبلغ على الماستر:</p><div id="mcard"></div><p>٢. اكتب المبلغ واسم المرسل أو رقم العملية، وننتظر موافقة الإدارة</p><input id="tamount" type="number" inputmode="numeric" placeholder="المبلغ بالدينار"><input id="tref" placeholder="اسم المرسل أو رقم العملية" maxlength="80"><button class="go" id="topup">حوّلت المبلغ</button></div><div id="wlist"></div></section>
+<section data-page="wallet" hidden><div id="wbal"></div><div class="card"><h2>شحن المحفظة</h2><p>تواصل ويا الدعم، يدزولك رقم الماستر، وبعد ما تحوّل ينضاف الرصيد لمحفظتك</p><div id="wsup"></div></div><div id="wlist"></div></section>
 <section data-page="me" hidden><div class="card" id="profile"></div></section>
 </div>
 <nav><button data-tab="home" class="on"><i></i><br>الرئيسية</button><button data-tab="wallet"><i></i><br>محفظتي</button><button data-tab="trips"><i></i><br>رحلاتي</button><button data-tab="me"><i></i><br>حسابي</button></nav><script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -177,13 +177,11 @@ function pick(lat,lng){
  drawTypes();
 }
 async function wallet(){
- const [w,t,l]=await Promise.all([db.from('wallets').select().eq('user_id',me),db.from('topups').select().eq('user_id',me).order('id',{ascending:false}).limit(10),db.from('wallet_ledger').select().eq('user_id',me).order('id',{ascending:false}).limit(20)]);
- if(w.error||t.error||l.error)return;balance=w.data[0]?w.data[0].balance:0;
+ const [w,l]=await Promise.all([db.from('wallets').select().eq('user_id',me),db.from('wallet_ledger').select().eq('user_id',me).order('id',{ascending:false}).limit(20)]);
+ if(w.error||l.error)return;balance=w.data[0]?w.data[0].balance:0;
  put('wbal',`<div class="card" style="text-align:center"><small>رصيد محفظتك</small><h2 style="color:#FF8A24">${money(balance)}</h2></div>`);
- put('wsup',cfg.support_phone?`<a class="call" style="display:block;text-align:center" href="https://wa.me/964${esc(cfg.support_phone.replace(/^0/,''))}?text=${encodeURIComponent('مرحباً، أريد أشحن محفظتي')}">💬 تواصل ويا الدعم بالواتساب</a>`:'');
- put('mcard',cfg.master_card?`<div class="card" style="text-align:center"><b dir="ltr" style="font-size:1.2rem">${esc(cfg.master_card)}</b><br><button id="copycard">نسخ الرقم</button></div>`:'<p><b>رقم التحويل غير متوفر بعد، تواصل ويا الدعم</b></p>');
- const st={pending:'قيد المراجعة',approved:'تمت ✓',rejected:'مرفوض'};
- put('wlist',(t.data.length?'<div class="card"><h2>طلبات الشحن</h2>'+t.data.map(x=>`<div class="line"><span>${money(x.amount)}</span><b>${st[x.status]}</b></div>`).join('')+'</div>':'')+(l.data.length?'<div class="card"><h2>الحركات</h2>'+l.data.map(x=>`<div class="line"><span>${esc(x.reason)}</span><b dir="ltr">${x.amount>0?'+':''}${money(x.amount)}</b></div>`).join('')+'</div>':''));
+ put('wsup',cfg.support_phone?`<a class="call" style="display:block;text-align:center" href="https://wa.me/964${esc(cfg.support_phone.replace(/^0/,''))}?text=${encodeURIComponent('مرحباً، أريد أشحن محفظتي. رقمي 0'+(authUser.phone||'').slice(3))}">💬 تواصل ويا الدعم بالواتساب</a>`:'');
+ put('wlist',(l.data.length?'<div class="card"><h2>الحركات</h2>'+l.data.map(x=>`<div class="line"><span>${esc(x.reason)}</span><b dir="ltr">${x.amount>0?'+':''}${money(x.amount)}</b></div>`).join('')+'</div>':''));
 }
 async function config(){const p=await db.from('places').select().order('name');if(p.data){places=p.data;drawPlaces(map,places)}const [t,c]=await Promise.all([db.from('vehicle_types').select().order('sort'),db.from('settings').select().eq('id',1)]);if(t.data){types=t.data;drawTypes()}if(c.data)cfg=c.data[0]||{}}
 const sos=()=>`<div class="row">${cfg.police_phone?`<a class="call" style="flex:1;background:#c62828" href="tel:${esc(cfg.police_phone)}">🚨 الشرطة</a>`:''}${cfg.support_phone?`<a class="call" style="flex:1;background:#c62828" href="tel:${esc(cfg.support_phone)}">🆘 الدعم</a>`:''}</div>`;
@@ -212,8 +210,6 @@ document.addEventListener('click',async e=>{
  if(b.id=='out'){$('name').value=user.name;$('phone').value=user.phone;$('login').hidden=false;go('home')}
  if(d.place)choose(+d.place);
  if(d.pay){pay=d.pay;document.querySelectorAll('[data-pay]').forEach(x=>x.className=x.dataset.pay==pay?'go':'')}
- if(b.id=='copycard'){try{await navigator.clipboard.writeText(cfg.master_card);say('انتسخ الرقم')}catch(e){say('انسخه يدوياً')}}
- if(b.id=='topup'){const n=Math.round(+$('tamount').value),ref=$('tref').value.trim();if(!n||!ref)return say('اكتب المبلغ واسم المرسل');b.disabled=true;const {error}=await db.rpc('request_topup',{p_amount:n,p_ref:ref});b.disabled=false;if(error)return say(error.message);$('tamount').value='';$('tref').value='';say('وصل طلبك، ننتظر موافقة الإدارة');refresh()}
  if(d.tab)go(d.tab);
  if(d.kind){kind=+d.kind;drawTypes()}
  if(b.id=='mpick')setMode('pick');
