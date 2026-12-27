@@ -203,13 +203,18 @@ function mapLayer(m){
   if(gdead)return baseLayer(m);
   const d=document.createElement('div');d.dir='ltr';d.style.cssText='position:absolute;top:0;left:0;right:0;bottom:0;z-index:0;pointer-events:none';
   m.getContainer().prepend(d);
-  const pos=()=>{const c=m.getCenter();return{center:{lat:c.lat,lng:c.lng},zoom:m.getZoom()}};
+  m.getContainer().style.background='#f5f0e5';let cut=0;
+  /* keep the Google logo above any bottom panel: shorten its div and re-centre it */
+  const pos=()=>{const el=m.getContainer(),c=cut?m.containerPointToLatLng([el.offsetWidth/2,(el.offsetHeight-cut)/2]):m.getCenter();return{center:{lat:c.lat,lng:c.lng},zoom:m.getZoom()}};
   const g=new google.maps.Map(d,{...pos(),disableDefaultUI:true,clickableIcons:false,gestureHandling:'none',keyboardShortcuts:false,isFractionalZoomEnabled:true});
   let done=false,timer;const sync=()=>g.moveCamera(pos());
+  const fit=()=>{const r=m.getContainer().getBoundingClientRect();if(!r.height)return;let top=r.bottom;
+   document.querySelectorAll('.sheet,#trip,nav,#list').forEach(e=>{const b=e.getBoundingClientRect();if(b.height&&b.width>r.width/2&&b.top>r.top+r.height*.25&&b.top<top)top=b.top});
+   const v=Math.round(r.bottom-top);if(v!==cut){cut=v;d.style.bottom=v+'px';sync()}};
   const fail=()=>{if(done)return;done=true;gfails.delete(fail);clearInterval(timer);m.off('move zoom zoomend resize',sync);d.remove();baseLayer(m)};
   gfails.add(fail);m.on('move zoom zoomend resize',sync);
   let n=0,loaded=false;google.maps.event.addListenerOnce(g,'tilesloaded',()=>loaded=true);
-  timer=setInterval(()=>{if(d.querySelector('.gm-err-container')||(!loaded&&++n>8&&d.offsetWidth))fail()},1000);
+  timer=setInterval(()=>{fit();if(d.querySelector('.gm-err-container')||(!loaded&&++n>8&&d.offsetWidth))fail()},1000);
  }).catch(()=>{gdead=true;baseLayer(m)})}
 const KINDS={mosque:['🕌','#78909c','جامع'],school:['🎓','#5c7a99','مدرسة أو كلية'],hospital:['🏥','#e5484d','مستشفى أو صيدلية'],market:['🛒','#1a8cff','سوق أو محل'],food:['🍽️','#f57c00','مطعم أو كافيه'],hall:['🏛️','#9c5de0','قاعة'],garage:['🚌','#00897b','كراج أو جسر'],gov:['🏢','#455a64','دائرة حكومية'],park:['🌳','#2e9e57','متنزه'],other:['📍','#173B75','غير ذلك']};
 const kindOf=x=>KINDS[x.kind]||KINDS.other;
