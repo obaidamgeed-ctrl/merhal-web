@@ -137,7 +137,7 @@ document.querySelectorAll('nav button').forEach(b=>b.querySelector('i').innerHTM
 const dot=(ll,m)=>L.circleMarker(ll,{radius:10,color:'#fff',weight:3,fillColor:'#FF8A24',fillOpacity:1}).addTo(m);
 function put(id,html){const el=$(id);if(el.dataset.h!==html){el.dataset.h=html;el.innerHTML=html}}
 async function call(fn,args){const {error}=await db.rpc(fn,args);if(error)say(error.message);await refresh()}
-function go(t){tab=t;document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.tab==t?'on':'');document.querySelectorAll('[data-page]').forEach(p=>p.hidden=p.dataset.page!=t);if(t=='home'&&map)setTimeout(()=>map.invalidateSize(),50);refresh()}
+function go(t){tab=t;lastPoll=0;document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.tab==t?'on':'');document.querySelectorAll('[data-page]').forEach(p=>p.hidden=p.dataset.page!=t);if(t=='home'&&map)setTimeout(()=>map.invalidateSize(),50);refresh()}
 const APP=location.pathname.endsWith('driver.html')?'driver':location.pathname.endsWith('admin.html')?'admin':'rider';
 const PUSH_KEY='BHRh_PrpmOY4hz4Rebqm0tQVx_c4e-SUAGHIjYpkl7_-jHJCu-8MnI1e5puYiNQ7txFp0J4kqMNnmCElcNLg0no';
 let audio;
@@ -162,8 +162,11 @@ async function start(){
  db=supabase.createClient('https://nibngozxjbsogbwptpln.supabase.co','sb_publishable_usSUhjkxTxrmS_RVPBQ-Uw_MUm7a2Iv');
  let {data:{session}}=await db.auth.getSession();
  if(!session){const r=await db.auth.signInAnonymously();if(r.error)return say('فشل الدخول: '+r.error.message);session=r.data.session}
- authUser=session.user;me=session.user.id;bell();await refresh();setInterval(refresh,3000);
+ authUser=session.user;me=session.user.id;bell();await refresh();lastPoll=Date.now();
+ setInterval(()=>{const ms=pace();if(ms&&!busy&&Date.now()-lastPoll>=ms){lastPoll=Date.now();refresh()}},1000);
 }
+let lastPoll=0;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)lastPoll=0});
 
 let watch=null,active=0,sent=0;
 function share(id){
@@ -217,20 +220,26 @@ const to=r=>r.status=='accepted'&&r.dest_lat!=null?`<a class="call" target="_bla
 const nav=r=>r.pickup_lat!=null?`<a class="call" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${+r.pickup_lat},${+r.pickup_lng}&travelmode=driving&dir_action=navigate">🧭 ملاحة إلى الراكب</a>`:'';
 const meter=r=>!r.is_open||r.status!='accepted'?'':r.started_at?`<p style="text-align:center">⏱️ العداد شغال: <b>${r.distance_km||0} كم</b></p>`:`<button class="go" data-start="${r.id}">▶️ الراكب صعد - شغّل العداد</button>`;
 const card=r=>`<div class="card"><h2>${r.status=='waiting'?'طلب جديد':'رحلتك الحالية'} #${r.id}</h2><p><small>${esc(r.car_type)} - ${r.distance_km??'?'} كم</small></p><div class="line"><span>نقطة الانطلاق</span><b>${esc(r.pickup)}</b></div><div class="line"><span>الوجهة</span><b>${esc(r.destination)}</b></div><div class="line"><span>الأجرة</span><b>${money(r.price)}</b></div><div class="line"><span>الدفع</span><b style="color:#c62828">${r.pay=='wallet'?'من المحفظة - لا تستلم كاش':'كاش من الراكب'}</b></div>${r.status=='accepted'?`<p>الراكب: ${esc(r.rider_name)}</p>${tel(r.rider_phone)}${sos()}`:''}${meter(r)}${nav(r)}${to(r)}${r.status=='waiting'?`<button class="go" data-take="${r.id}">قبول الطلب</button><button data-skip="${r.id}">رفض</button>`:`<p><small>خلي هذه الصفحة مفتوحة حتى يشوفك الراكب</small></p><button class="go" data-finish="${r.id}">أنهيت الرحلة</button>`}</div>`;
+let cfgAt=0,moneyAt=0,lastBal=null,busyRide=false,past=[];
+const pace=()=>document.hidden?(online||busyRide?10000:0):online||busyRide?4000:20000;
 async function refresh(){
  if(!me||busy)return;busy=true;
  try{
   const d=await db.from('drivers').select().eq('id',me);if(d.error)throw d.error;
   const ok=d.data.length>0;$('pending').hidden=ok;const was=$('work').hidden;$('work').hidden=!ok;
   if(!ok){await application();return}
-  const acc=d.data[0];if(online!==!!acc.online){online=!!acc.online;drawOnline();if(online)setTimeout(locate,300)}const c0=await db.from('settings').select().eq('id',1);if(c0.data)cfg=c0.data[0]||{};
-  const lg=await db.from('ledger').select().eq('driver_id',me).order('id',{ascending:false}).limit(30);if(lg.error)throw lg.error;
+  const acc=d.data[0];if(online!==!!acc.online){online=!!acc.online;drawOnline();if(online)setTimeout(locate,300)}
+  if(Date.now()-cfgAt>300000){const c=await db.from('settings').select().eq('id',1);if(c.data){cfg=c.data[0]||{};cfgAt=Date.now()}}
   put('chip',`<b>💰 ${money(acc.balance)}</b>${!acc.active?'<br><small>حسابك موقوف</small>':acc.balance<=0?'<br><small>اشحن رصيدك حتى تستلم طلبات</small>':''}`);
   put('wallet',`<div class="card" style="text-align:center"><small>رصيدك</small><h2 style="color:#FF8A24">${money(acc.balance)}</h2>${acc.active?'':'<p>حسابك موقوف، تواصل ويا الدعم</p>'}${acc.balance<=0?'<p>اشحن رصيدك حتى تستلم طلبات</p>':''}${topup()}</div>`);
-  put('ledger',`<div class="card"><h2>حركة الرصيد</h2>${lg.data.map(x=>`<div class="line"><span>${esc(x.reason)}${x.ride_id?' #'+x.ride_id:''}</span><b dir="ltr">${money(x.amount)}</b></div>`).join('')||'ماكو حركات'}</div>`);
   if(was&&map)map.invalidateSize();
-  const mine=await db.from('rides').select().eq('driver_id',me).order('id',{ascending:false}).limit(1000);if(mine.error)throw mine.error;
-  const c=await db.from('settings').select().eq('id',1);if(c.data)cfg=c.data[0]||{};
+  const mine=await db.from('rides').select().eq('driver_id',me).eq('status','accepted').order('id',{ascending:false}).limit(5);if(mine.error)throw mine.error;
+  if(acc.balance!==lastBal||Date.now()-moneyAt>(tab=='earn'?30000:300000)){
+   const lg=await db.from('ledger').select().eq('driver_id',me).order('id',{ascending:false}).limit(30);if(lg.error)throw lg.error;
+   const h=await db.from('rides').select('id,price,commission,created_at,status').eq('driver_id',me).eq('status','done').gte('created_at',new Date(Date.now()-31*864e5).toISOString()).order('id',{ascending:false}).limit(1000);if(h.error)throw h.error;
+   past=h.data;lastBal=acc.balance;moneyAt=Date.now();
+   put('ledger',`<div class="card"><h2>حركة الرصيد</h2>${lg.data.map(x=>`<div class="line"><span>${esc(x.reason)}${x.ride_id?' #'+x.ride_id:''}</span><b dir="ltr">${money(x.amount)}</b></div>`).join('')||'ماكو حركات'}</div>`);
+  }
   const current=mine.data.filter(r=>r.status=='accepted');
   let waiting=[];
   if(online&&!current.length){const w=await db.from('rides').select().eq('status','waiting').order('id').limit(20);if(w.error)throw w.error;waiting=w.data.filter(r=>!skip.includes(r.id))}
@@ -238,7 +247,8 @@ async function refresh(){
   const list=current.length?current:waiting;mark(list);
   const ids=waiting.map(r=>r.id);if(ids.some(i=>i>(window.lastNew||0))){window.lastNew=Math.max(...ids);beep()}
   put('list',list.map(card).join(''));
-  const done=mine.data.filter(r=>r.status=='done'),day=x=>new Date(x).toDateString(),now=new Date();
+  busyRide=!!current.length;
+  const done=past,day=x=>new Date(x).toDateString(),now=new Date();
   const sum=a=>a.reduce((s,r)=>s+r.price,0),todays=done.filter(r=>day(r.created_at)==now.toDateString());
   $('count').textContent=todays.length;$('today').textContent=money(sum(todays));
   const sel=done.filter(r=>period==1?day(r.created_at)==now.toDateString():now-new Date(r.created_at)<period*864e5),total=sum(sel),fees=sel.reduce((a,r)=>a+(r.commission||0),0);
@@ -255,6 +265,7 @@ document.addEventListener('click',async e=>{
  if(b.id=='send')send(b);
  if(b.id=='online'){const want=!online;b.disabled=true;const {error}=await db.rpc('set_online',{p_online:want});b.disabled=false;if(error)return say(error.message);online=want;drawOnline();if(!online)ring([]);say(online?'أنت هسه متواجد ✓':'تم الإغلاق، ما توصلك طلبات');if(online)locate();else if(meDot)meDot.remove();refresh()}
  if(d.period){period=+d.period;refresh()}
+ if(d.finish)moneyAt=0;
  if(d.skip){skip.push(+d.skip);refresh()}
  if(d.take)call('take_ride',{ride:+d.take,d_name:user.name,d_phone:user.phone,d_car:user.car+' - '+user.plate});
  if(d.start)navigator.geolocation.getCurrentPosition(p=>call('start_ride',{ride:+d.start,lat:p.coords.latitude,lng:p.coords.longitude}),()=>say('اسمح بالموقع حتى يشتغل العداد'),{enableHighAccuracy:true,timeout:15000});

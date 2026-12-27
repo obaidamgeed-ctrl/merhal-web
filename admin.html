@@ -138,7 +138,7 @@ document.querySelectorAll('nav button').forEach(b=>b.querySelector('i').innerHTM
 const dot=(ll,m)=>L.circleMarker(ll,{radius:10,color:'#fff',weight:3,fillColor:'#FF8A24',fillOpacity:1}).addTo(m);
 function put(id,html){const el=$(id);if(el.dataset.h!==html){el.dataset.h=html;el.innerHTML=html}}
 async function call(fn,args){const {error}=await db.rpc(fn,args);if(error)say(error.message);await refresh()}
-function go(t){tab=t;document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.tab==t?'on':'');document.querySelectorAll('[data-page]').forEach(p=>p.hidden=p.dataset.page!=t);if(t=='home'&&map)setTimeout(()=>map.invalidateSize(),50);refresh()}
+function go(t){tab=t;lastPoll=0;document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.tab==t?'on':'');document.querySelectorAll('[data-page]').forEach(p=>p.hidden=p.dataset.page!=t);if(t=='home'&&map)setTimeout(()=>map.invalidateSize(),50);refresh()}
 const APP=location.pathname.endsWith('driver.html')?'driver':location.pathname.endsWith('admin.html')?'admin':'rider';
 const PUSH_KEY='BHRh_PrpmOY4hz4Rebqm0tQVx_c4e-SUAGHIjYpkl7_-jHJCu-8MnI1e5puYiNQ7txFp0J4kqMNnmCElcNLg0no';
 let audio;
@@ -163,8 +163,11 @@ async function start(){
  db=supabase.createClient('https://nibngozxjbsogbwptpln.supabase.co','sb_publishable_usSUhjkxTxrmS_RVPBQ-Uw_MUm7a2Iv');
  let {data:{session}}=await db.auth.getSession();
  if(!session){const r=await db.auth.signInAnonymously();if(r.error)return say('فشل الدخول: '+r.error.message);session=r.data.session}
- authUser=session.user;me=session.user.id;bell();await refresh();setInterval(refresh,3000);
+ authUser=session.user;me=session.user.id;bell();await refresh();lastPoll=Date.now();
+ setInterval(()=>{const ms=pace();if(ms&&!busy&&Date.now()-lastPoll>=ms){lastPoll=Date.now();refresh()}},1000);
 }
+let lastPoll=0;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)lastPoll=0});
 let map=null,types=[],built=false,atab='home',role='',mto='rider';
 const toName={rider:'الركاب',driver:'السواق',all:'الكل'};
 const st={waiting:'قيد البحث',accepted:'جارية',done:'مكتملة',cancelled:'ملغاة'};
@@ -172,6 +175,7 @@ const vname=k=>(types.find(v=>v.key==k)||{}).name||'';
 const must=r=>{if(r.error)throw r.error;return r.data};
 const when=d=>new Date(d).toLocaleString('ar-IQ');
 function gate(msg){$('panel').hidden=true;$('gate').hidden=false;put('gate',msg)}
+const pace=()=>document.hidden?0:atab=='home'?30000:20000;
 async function refresh(){
  if(!me||busy)return;busy=true;
  try{
