@@ -511,6 +511,7 @@ async function refresh(){
   const state=r?r.id+r.status:'';if(tab=='wallet'||state!=lastState||Date.now()-walletAt>60000){lastState=state;await wallet();walletAt=Date.now()}
   const was=$('order').hidden;$('order').hidden=!!show;if(show)document.body.classList.remove('flow');$('trip').hidden=!show;if(was&&!show&&map)map.invalidateSize();
   track(show?r:null);
+  if(r&&r.status=='cancelled'&&!r.driver_id&&Date.now()-new Date(r.created_at)>=295000&&load('merhal_expired')!=r.id){save('merhal_expired',r.id);say('ماكو سائق متاح هسه، جرب مرة ثانية بعد شوي')}
   chatFor(show&&r.status=='accepted'?r.id:0,show&&r.driver_name?'الكابتن '+r.driver_name:'');
   if(!show)put('trip','');
   else if(r.status=='waiting')put('trip',`<div class="card" style="text-align:center"><div class="radar">${I.car}</div><h2>جاري البحث عن سائق قريب...</h2><p>${esc(r.destination)} - ${money(r.price)}</p><button data-cancel="${r.id}">إلغاء الطلب</button></div>`);

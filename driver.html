@@ -399,6 +399,9 @@ async function start(){
 let lastPoll=0;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)lastPoll=0});
 
+/* share my position while available, so the nearest drivers get requests first */
+function beat(){if(!me||!online||!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(p=>db.rpc('ping_location',{lat:p.coords.latitude,lng:p.coords.longitude}),()=>{},{enableHighAccuracy:true,maximumAge:15000,timeout:20000})}
+setInterval(beat,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)beat()});
 let watch=null,active=0,sent=0;
 function share(id){
  active=id||0;
@@ -481,7 +484,7 @@ async function refresh(){
   const d=await db.from('drivers').select().eq('id',me);if(d.error)throw d.error;
   const ok=d.data.length>0;$('pending').hidden=ok;const was=$('work').hidden;$('work').hidden=!ok;
   if(!ok){$('mebtn').hidden=false;await application();return}
-  const acc=d.data[0];if(online!==!!acc.online){online=!!acc.online;drawOnline();if(online)setTimeout(locate,300)}
+  const acc=d.data[0];if(online!==!!acc.online){online=!!acc.online;drawOnline();if(online){setTimeout(locate,300);setTimeout(beat,500)}}
   if(Date.now()-cfgAt>300000){const c=await db.from('settings').select().eq('id',1);if(c.data){cfg=c.data[0]||{};cfgAt=Date.now()}const p=await db.from('places').select().order('name');if(p.data)drawPlaces(map,p.data)}
   $('mebtn').hidden=true;put('chip',`<b>${IC.wallet} ${amt(acc.balance)}</b>${!acc.active?'<small>حسابك موقوف</small>':acc.balance<=0?'<small>اشحن رصيدك</small>':''}`);
   if(was&&map)map.invalidateSize();
