@@ -266,7 +266,7 @@ async function rides(){
  const q=$('qride').value.trim().replace(/[^0-9]/g,'');let query=db.from('rides').select();
  if(q.length>=10)query=query.or(`rider_phone.eq.${q},driver_phone.eq.${q}`);else if(q)query=query.eq('id',q);
  const list=must(await query.order('id',{ascending:false}).limit(60));
- put('rides',list.length?list.map(x=>`<div class="card"><b>رحلة #${x.id}</b> - ${st[x.status]}<p><small>${when(x.created_at)}</small></p><p>الزبون: ${esc(x.rider_name)} <span dir="ltr">${esc(x.rider_phone)}</span></p><p>السائق: ${esc(x.driver_name||'—')} <span dir="ltr">${esc(x.driver_phone)}</span> ${esc(x.driver_car)}</p><p>${esc(x.pickup)} ← ${esc(x.destination)}</p><p>${esc(x.car_type)} - ${x.distance_km??'?'} كم - ${money(x.price)} - ${x.pay=='wallet'?'محفظة':'كاش'} - العمولة ${money(x.commission||0)}</p>${x.status=='waiting'||x.status=='accepted'?`<button data-cancel="${x.id}">إلغاء الرحلة</button>`:''}</div>`).join(''):'<div class="card">ماكو رحلات.</div>');
+ put('rides',list.length?list.map(x=>`<div class="card"><b>رحلة #${x.id}</b> - ${st[x.status]}${x.is_round?' · ذهاب وإياب':''}<p><small>${when(x.created_at)}</small></p><p>الزبون: ${esc(x.rider_name)} <span dir="ltr">${esc(x.rider_phone)}</span></p><p>السائق: ${esc(x.driver_name||'—')} <span dir="ltr">${esc(x.driver_phone)}</span> ${esc(x.driver_car)}</p><p>${esc(x.pickup)} ← ${esc(x.destination)}</p><p>${esc(x.car_type)} - ${x.distance_km??'?'} كم - ${money(x.price)} - ${x.pay=='wallet'?'محفظة':'كاش'} - العمولة ${money(x.commission||0)}</p>${x.status=='waiting'||x.status=='accepted'?`<button data-cancel="${x.id}">إلغاء الرحلة</button>`:''}</div>`).join(''):'<div class="card">ماكو رحلات.</div>');
 }
 async function drivers(){
  const q=$('qdriver').value.trim();
