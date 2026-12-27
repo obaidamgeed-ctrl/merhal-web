@@ -100,8 +100,10 @@ function baseLayer(m){
  try{
   if(!window.rtlSet){window.rtlSet=1;maplibregl.setRTLTextPlugin('https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js',false)}
   m.setMaxZoom(19);
-  const layer=L.maplibreGL({style:'https://tiles.openfreemap.org/styles/liberty',attribution:'OpenFreeMap © OpenMapTiles © OpenStreetMap'}).addTo(m),gl=layer.getMaplibreMap();
-  gl.on('style.load',()=>gl.getStyle().layers.forEach(l=>{const t=l.layout&&l.layout['text-field'];if(t&&JSON.stringify(t).includes('name'))gl.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ar'],['get','name']])}));
+  const layer=L.maplibreGL({style:'https://tiles.openfreemap.org/styles/bright',attribution:'OpenFreeMap © OpenMapTiles © OpenStreetMap'}).addTo(m),gl=layer.getMaplibreMap();
+  gl.on('style.load',()=>gl.getStyle().layers.forEach(l=>{
+   if(l.type==='fill-extrusion'||(l.type==='symbol'&&!/^(label_)?(city|town)/.test(l.id)))gl.setLayoutProperty(l.id,'visibility','none');
+   else if(l.type==='symbol')gl.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ar'],['get','name']])}));
   return layer}catch(e){return raster()}}
 function makeMap(){if(!window.L)return null;const m=L.map('map',{attributionControl:true}).setView([33.425,43.3],13);baseLayer(m);return m}
 const svg=p=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
