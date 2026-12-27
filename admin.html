@@ -59,7 +59,19 @@ nav button{font-size:.8rem;padding:6px;opacity:.75}nav button.on{opacity:1;backg
 .radar{animation:p 1.6s infinite}.radar .ic{width:60px;height:60px}
 .stats .card h2{color:#FF8A24;font-size:1.35rem}
 .pl{font:600 11px sans-serif;padding:1px 5px}#map:not(.near) .pl{display:none}.found button{display:block;width:100%;text-align:right;margin:4px 0}
-</style></head><body><div id="msg" role="alert" hidden></div><div class="app"><header>إدارة مرحال</header><div id="gate" class="card">جاري التحميل...</div><div id="panel" hidden><div class="card" id="cfg"></div><div class="card"><h2>👛 شحن محفظة زبون</h2><small>تأكد المبلغ واصل بالماستر قبل الإضافة</small><input id="wphone" type="tel" dir="ltr" placeholder="07XXXXXXXXX"><input id="wamt" type="number" placeholder="المبلغ بالدينار"><button class="go" id="wadd">إضافة الرصيد</button></div><div class="card"><h2>📍 أسماء الأماكن</h2><p>المس مكان على الخريطة، اكتب اسمه، واضغط حفظ</p><div id="map" class="map"></div><button id="myloc">موقعي الحالي</button><input id="pname" placeholder="اسم المكان (مثلاً: جسر الورار)" maxlength="60"><button class="go" id="addplace">حفظ المكان</button><div id="places"></div></div><div id="apps"></div><div id="drivers"></div><div id="rides"></div></div></div><script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;position:sticky;top:0;background:#f4f7fd;z-index:1200}.tabs button{width:auto;flex:0 0 auto;margin:0;padding:8px 14px}.tabs button.on{background:#173B75;color:#fff}.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px}.tiles .card{margin:0;text-align:center}.tiles b{display:block;font-size:1.3rem;color:#FF8A24}.admin{padding-bottom:30px}
+</style></head><body><div id="msg" role="alert" hidden></div><div class="app admin"><header>إدارة مرحال</header><div id="gate" class="card">جاري التحميل...</div>
+<div class="card" id="alogin" hidden><h2>دخول الإدارة</h2><p>اكتب رقم هاتفك المسجل بالإدارة</p><input id="aphone" type="tel" dir="ltr" placeholder="07XXXXXXXXX"><button class="go" id="alog">دخول برمز واتساب</button></div>
+<div id="panel" hidden><div class="tabs"><button data-atab="home" class="on">الرئيسية</button><button data-atab="support" class="">الدعم</button><button data-atab="rides" class="">الرحلات</button><button data-atab="drivers" class="">السواق</button><button data-atab="apps" class="">الطلبات</button><button data-atab="places" class="">الأماكن</button><button data-atab="settings" class="">الإعدادات</button><button data-atab="staff" class="">الموظفين</button></div>
+<section data-a="home"><div id="stats"></div></section>
+<section data-a="support" hidden><div class="card"><h2>الزبائن والمحافظ</h2><input id="qrider" placeholder="🔍 رقم الهاتف أو الاسم"><small>تأكد المبلغ واصل بالماستر قبل الشحن</small></div><div id="riders"></div></section>
+<section data-a="rides" hidden><div class="card"><h2>الرحلات</h2><input id="qride" placeholder="🔍 رقم الرحلة أو رقم الهاتف"></div><div id="rides"></div></section>
+<section data-a="drivers" hidden><div class="card"><input id="qdriver" placeholder="🔍 اسم السائق أو رقمه"></div><div id="drivers"></div></section>
+<section data-a="apps" hidden><div id="apps"></div></section>
+<section data-a="places" hidden><div class="card"><h2>📍 أسماء الأماكن</h2><p>المس مكان على الخريطة، اكتب اسمه، واضغط حفظ</p><div id="map" class="map"></div><button id="myloc">موقعي الحالي</button><input id="pname" placeholder="اسم المكان (مثلاً: جسر الورار)" maxlength="60"><button class="go" id="addplace">حفظ المكان</button><div id="places"></div></div></section>
+<section data-a="settings" hidden><div class="card" id="cfg"></div></section>
+<section data-a="staff" hidden><div class="card"><h2>إضافة موظف دعم</h2><p>لازم يكون مسجل رقمه بتطبيق الراكب ومأكده</p><input id="slabel" placeholder="اسم الموظف" maxlength="40"><input id="sphone" type="tel" dir="ltr" placeholder="07XXXXXXXXX"><button class="go" id="addstaff">إضافة</button></div><div id="staff"></div></section>
+</div></div><script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -126,52 +138,89 @@ async function start(){
  if(!session){const r=await db.auth.signInAnonymously();if(r.error)return say('فشل الدخول: '+r.error.message);session=r.data.session}
  authUser=session.user;me=session.user.id;await refresh();setInterval(refresh,3000);
 }
-let map=null,types=[],built=false;
+let map=null,types=[],built=false,atab='home',role='';
 const st={waiting:'قيد البحث',accepted:'جارية',done:'مكتملة',cancelled:'ملغاة'};
-const options=sel=>types.map(t=>`<option value="${t.key}" ${t.key==sel?'selected':''}>${esc(t.name)}</option>`).join('');
+const vname=k=>(types.find(v=>v.key==k)||{}).name||'';
+const must=r=>{if(r.error)throw r.error;return r.data};
+const when=d=>new Date(d).toLocaleString('ar-IQ');
+function gate(msg){$('panel').hidden=true;$('gate').hidden=false;put('gate',msg)}
 async function refresh(){
  if(!me||busy)return;busy=true;
  try{
-  const a=await db.from('admins').select().eq('id',me);if(a.error)throw a.error;
-  if(!a.data.length){put('gate',`<h2>هذا الجهاز مو مدير بعد</h2><p>دز هذا الرمز للتفعيل:</p><code>${me}</code>`);return}
-  $('gate').hidden=true;$('panel').hidden=false;
-  if(!amap)initMap();
-  const pl=await db.from('places').select().order('name');if(pl.error)throw pl.error;
-  put('places',pl.data.map(x=>`<div class="line"><span>${esc(x.name)}</span><button data-delplace="${x.id}">حذف</button></div>`).join(''));
-  drawPlaces(amap,pl.data);
-  const [t,c,d,r,p]=await Promise.all([db.from('vehicle_types').select().order('sort'),db.from('settings').select().eq('id',1),db.from('drivers').select().order('name'),db.from('rides').select().order('id',{ascending:false}).limit(100),db.from('applications').select().eq('status','pending').order('created_at')]);
-  
-  for(const x of [t,c,d,r,p])if(x.error)throw x.error;
-  types=t.data;
-  if(!built){built=true;const s=c.data[0];
-   put('cfg',`<h2>الإعدادات</h2><label>نسبة الأجرة %<input id="commission" type="number" min="0" max="50" value="${s.commission}"></label><label>رقم الدعم<input id="support" dir="ltr" value="${esc(s.support_phone)}"></label><label>رقم الشرطة<input id="police" dir="ltr" value="${esc(s.police_phone)}"></label><h2 style="margin-top:14px">الأسعار (دينار)</h2>${types.map(v=>`<p><b>${esc(v.name)}</b></p><div class="row"><label><small>فتح العداد</small><input id="base_${v.key}" type="number" min="0" value="${v.base}"></label><label><small>سعر الكيلومتر</small><input id="km_${v.key}" type="number" min="1" value="${v.per_km}"></label></div>`).join('')}<button class="go" id="savecfg">حفظ</button>`);
-  }
-  put('apps',`<div class="card"><h2>طلبات السواق (${p.data.length})</h2></div>`+p.data.map(x=>`<div class="card"><b>${esc(x.name)}</b><p dir="ltr">${esc(x.phone)}</p><p>${esc(x.car)} - ${esc((types.find(v=>v.key==x.vehicle)||{}).name)}</p><button data-docs="${x.id}">عرض المستمسكات</button><div id="docs_${x.id}"></div><div class="row"><button class="go" data-ok="${x.id}">قبول</button><button data-no="${x.id}">رفض</button></div></div>`).join(''));
-  put('drivers',`<div class="card"><h2>السواق (${d.data.length})</h2></div>`+d.data.map(x=>`<div class="card"><b>${esc(x.name)}</b> <span dir="ltr">${esc(x.phone)}</span><p>${esc((types.find(v=>v.key==x.vehicle)||{}).name)} - الرصيد: <b>${money(x.balance)}</b>${x.active?'':' - موقوف'}</p><small dir="ltr">${x.id}</small><input type="number" id="amt_${x.id}" placeholder="مبلغ الشحن (دينار)"><div class="row"><button class="go" data-top="${x.id}">إضافة رصيد</button><button data-active="${x.id}" data-to="${x.active?0:1}">${x.active?'إيقاف':'تفعيل'}</button></div></div>`).join(''));
-  const done=r.data.filter(x=>x.status=='done');
-  put('rides',`<div class="card"><h2>الرحلات</h2><p>مكتملة: ${done.length} - عمولتك: ${money(done.reduce((s,x)=>s+(x.commission||0),0))}</p><small>آخر 100 رحلة</small></div>`+r.data.map(x=>`<div class="card"><b>رحلة #${x.id}</b> - ${st[x.status]}<p><small>${new Date(x.created_at).toLocaleString('ar-IQ')}</small></p><p>الزبون: ${esc(x.rider_name)} <span dir="ltr">${esc(x.rider_phone)}</span></p><p>السائق: ${esc(x.driver_name||'—')} <span dir="ltr">${esc(x.driver_phone)}</span></p><p>${esc(x.driver_car)}</p><p>${esc(x.pickup)} ← ${esc(x.destination)}</p><p>${esc(x.car_type)} - ${x.distance_km??'?'} كم - ${money(x.price)} - العمولة ${money(x.commission||0)}</p></div>`).join(''));
+  const a=must(await db.from('admins').select().eq('id',me));
+  if(!a.length){gate('<p>هذا الحساب مو من الإدارة. ادخل برقمك.</p>');$('alogin').hidden=false;return}
+  role=a[0].role;$('gate').hidden=true;$('alogin').hidden=true;$('panel').hidden=false;
+  document.querySelectorAll('[data-atab="settings"],[data-atab="staff"]').forEach(b=>b.hidden=role!='owner');
+  types=must(await db.from('vehicle_types').select().order('sort'));
+  await ({home,support,rides,drivers,apps,places,settings,staff})[atab]();
  }catch(e){say('صار خطأ: '+e.message)}finally{busy=false}
+}
+async function home(){
+ const s=must(await db.rpc('admin_stats'));
+ const tile=(t,v)=>`<div class="card"><small>${t}</small><b>${v}</b></div>`;
+ put('stats',`<div class="tiles">${tile('رحلات اليوم',s.today_rides)}${tile('المكتملة اليوم',s.today_done)}${tile('عمولة اليوم',money(s.today_commission))}${tile('مجموع العمولة',money(s.total_commission))}${tile('بانتظار سائق',s.waiting)}${tile('رحلات جارية',s.running)}${tile('السواق الفعالين',s.drivers)}${tile('الزبائن',s.riders)}${tile('طلبات سواق جديدة',s.applications)}${tile('أرصدة محافظ الزبائن',money(s.wallets))}</div>`);
+}
+async function support(){
+ const list=must(await db.rpc('admin_riders',{p_q:$('qrider').value.trim()}));
+ put('riders',list.length?list.map(x=>`<div class="card"><b>${esc(x.name||'زبون')}</b> <span dir="ltr">${esc(x.phone)}</span>${x.blocked?' - <b style="color:#c62828">موقوف</b>':''}<p>الرصيد: <b>${money(x.balance)}</b> - الرحلات: ${x.rides}</p><div class="row"><a class="call" href="https://wa.me/964${esc(x.phone.slice(1))}">💬 واتساب</a><a class="call" href="tel:${esc(x.phone)}">📞 اتصال</a></div><input type="number" id="w_${x.user_id}" placeholder="المبلغ (بالسالب للخصم)"><div class="row"><button class="go" data-wallet="${x.user_id}" data-phone="${esc(x.phone)}">شحن المحفظة</button><button data-block="${x.user_id}" data-to="${x.blocked?0:1}">${x.blocked?'رفع الإيقاف':'إيقاف'}</button></div></div>`).join(''):'<div class="card">ماكو زبائن.</div>');
+}
+async function rides(){
+ const q=$('qride').value.trim().replace(/[^0-9]/g,'');let query=db.from('rides').select();
+ if(q.length>=10)query=query.or(`rider_phone.eq.${q},driver_phone.eq.${q}`);else if(q)query=query.eq('id',q);
+ const list=must(await query.order('id',{ascending:false}).limit(60));
+ put('rides',list.length?list.map(x=>`<div class="card"><b>رحلة #${x.id}</b> - ${st[x.status]}<p><small>${when(x.created_at)}</small></p><p>الزبون: ${esc(x.rider_name)} <span dir="ltr">${esc(x.rider_phone)}</span></p><p>السائق: ${esc(x.driver_name||'—')} <span dir="ltr">${esc(x.driver_phone)}</span> ${esc(x.driver_car)}</p><p>${esc(x.pickup)} ← ${esc(x.destination)}</p><p>${esc(x.car_type)} - ${x.distance_km??'?'} كم - ${money(x.price)} - ${x.pay=='wallet'?'محفظة':'كاش'} - العمولة ${money(x.commission||0)}</p>${x.status=='waiting'||x.status=='accepted'?`<button data-cancel="${x.id}">إلغاء الرحلة</button>`:''}</div>`).join(''):'<div class="card">ماكو رحلات.</div>');
+}
+async function drivers(){
+ const q=$('qdriver').value.trim();
+ const list=must(await db.from('drivers').select().order('name')).filter(x=>!q||(x.name+' '+x.phone).includes(q));
+ put('drivers',`<div class="card"><h2>السواق (${list.length})</h2></div>`+list.map(x=>`<div class="card"><b>${esc(x.name)}</b> <span dir="ltr">${esc(x.phone)}</span><p>${esc(vname(x.vehicle))} - الرصيد: <b>${money(x.balance)}</b>${x.active?'':' - موقوف'}</p><input type="number" id="amt_${x.id}" placeholder="المبلغ (بالسالب للخصم)"><div class="row"><button class="go" data-top="${x.id}">تعديل الرصيد</button><button data-active="${x.id}" data-to="${x.active?0:1}">${x.active?'إيقاف':'تفعيل'}</button></div></div>`).join(''));
+}
+async function apps(){
+ const list=must(await db.from('applications').select().eq('status','pending').order('created_at'));
+ put('apps',`<div class="card"><h2>طلبات السواق (${list.length})</h2></div>`+list.map(x=>`<div class="card"><b>${esc(x.name)}</b><p dir="ltr">${esc(x.phone)}</p><p>${esc(x.car)} - ${esc(vname(x.vehicle))}</p><button data-docs="${x.id}">عرض المستمسكات</button><div id="docs_${x.id}"></div><div class="row"><button class="go" data-ok="${x.id}">قبول</button><button data-no="${x.id}">رفض</button></div></div>`).join(''));
 }
 let amap,spot,mark;
 function setSpot(lat,lng){spot={lat,lng};if(mark)mark.remove();mark=dot([lat,lng],amap)}
-function initMap(){amap=makeMap();if(!amap)return;amap.on('click',e=>{const p=e.latlng.wrap();setSpot(p.lat,p.lng)});setTimeout(()=>amap.invalidateSize(),50)}
+function initMap(){amap=makeMap();if(!amap)return;amap.on('click',e=>{const p=e.latlng.wrap();setSpot(p.lat,p.lng)})}
+async function places(){
+ if(!amap)initMap();if(amap)amap.invalidateSize();
+ const list=must(await db.from('places').select().order('name'));
+ put('places',list.map(x=>`<div class="line"><span>${esc(x.name)}</span><button data-delplace="${x.id}" style="width:auto">حذف</button></div>`).join(''));
+ drawPlaces(amap,list);
+}
+async function settings(){
+ if(built)return;const s=must(await db.from('settings').select().eq('id',1))[0];built=true;
+ put('cfg',`<h2>الإعدادات</h2><label>نسبة الأجرة %<input id="commission" type="number" min="0" max="50" value="${s.commission}"></label><label>رقم الدعم<input id="support" dir="ltr" value="${esc(s.support_phone)}"></label><label>رقم الشرطة<input id="police" dir="ltr" value="${esc(s.police_phone)}"></label><h2 style="margin-top:14px">الأسعار (دينار)</h2>${types.map(v=>`<p><b>${esc(v.name)}</b></p><div class="row"><label><small>فتح العداد</small><input id="base_${v.key}" type="number" min="0" value="${v.base}"></label><label><small>سعر الكيلومتر</small><input id="km_${v.key}" type="number" min="1" value="${v.per_km}"></label></div>`).join('')}<button class="go" id="savecfg">حفظ</button>`);
+}
+async function staff(){
+ const list=must(await db.rpc('staff_list'));
+ put('staff',list.map(x=>`<div class="card"><b>${esc(x.label||(x.role=='owner'?'المدير العام':'موظف'))}</b> <span dir="ltr">${esc(x.phone)}</span><p>${x.role=='owner'?'مدير عام':'دعم فني'}</p>${x.role=='support'?`<button data-unstaff="${x.id}">حذف الموظف</button>`:''}</div>`).join(''));
+}
 const done=(res,msg)=>say(res.error?res.error.message:!res.data.length?'ما انحفظ':msg);
+const act=async(fn,args,msg)=>{const {error}=await db.rpc(fn,args);say(error?error.message:msg);await refresh();return !error};
+let typing;
+document.addEventListener('input',e=>{if(/^q(rider|ride|driver)$/.test(e.target.id)){clearTimeout(typing);typing=setTimeout(refresh,400)}});
 document.addEventListener('click',async e=>{
- const id=e.target.id;
+ const b=e.target.closest('button');if(!b)return;const id=b.id,d=b.dataset;
+ if(id=='alog'){const p=$('aphone').value.trim();if(!okPhone(p))return say('اكتب رقم صحيح');if(await verifyPhone(p))refresh();return}
+ if(d.atab){atab=d.atab;document.querySelectorAll('[data-atab]').forEach(x=>x.className=x.dataset.atab==atab?'on':'');document.querySelectorAll('[data-a]').forEach(x=>x.hidden=x.dataset.a!=atab);refresh()}
  if(id=='savecfg'){
   let res=await db.from('settings').update({commission:+$('commission').value,support_phone:$('support').value.trim(),police_phone:$('police').value.trim()}).eq('id',1).select();
   for(const v of types){if(res.error)break;res=await db.from('vehicle_types').update({base:+$('base_'+v.key).value,per_km:+$('km_'+v.key).value}).eq('key',v.key).select()}
   done(res,'انحفظ ✓');
  }
- const d=e.target.dataset;
  if(id=='myloc'){navigator.geolocation.getCurrentPosition(p=>{setSpot(p.coords.latitude,p.coords.longitude);amap.setView([spot.lat,spot.lng],17)},()=>say('اسمح بالموقع'),{enableHighAccuracy:true,timeout:15000})}
  if(id=='addplace'){const name=$('pname').value.trim();if(!spot)return say('المس المكان على الخريطة أول');if(name.length<2)return say('اكتب اسم المكان');const res=await db.from('places').insert({name,lat:spot.lat,lng:spot.lng}).select();done(res,'انحفظ ✓');if(!res.error){$('pname').value='';spot=null;mark.remove();refresh()}}
- if(id=='wadd'){const phone=$('wphone').value.trim(),n=Math.round(+$('wamt').value);if(!okPhone(phone)||!n)return say('اكتب رقم الزبون والمبلغ');if(!confirm((n>0?'إضافة ':'خصم ')+money(Math.abs(n))+' لمحفظة '+phone+'؟'))return;e.target.disabled=true;const r=await db.rpc('wallet_top_up',{p_phone:phone,p_amount:n});e.target.disabled=false;if(r.error)return say(r.error.message);$('wamt').value='';say('تم ✓ رصيده هسه '+money(r.data))}
  if(d.delplace){if(!confirm('حذف المكان؟'))return;done(await db.from('places').delete().eq('id',d.delplace).select(),'انحذف');refresh()}
+ if(d.wallet){const i=$('w_'+d.wallet),n=Math.round(+i.value);if(!n)return say('اكتب المبلغ');if(!confirm((n>0?'إضافة ':'خصم ')+money(Math.abs(n))+' لمحفظة '+d.phone+'؟'))return;b.disabled=true;i.value='';await act('wallet_top_up',{p_phone:d.phone,p_amount:n},'تم ✓');b.disabled=false}
+ if(d.block){if(!confirm(d.to=='1'?'إيقاف الزبون؟':'رفع الإيقاف؟'))return;act('set_blocked',{p_user:d.block,p_block:d.to=='1'},'تم ✓')}
+ if(d.cancel){if(!confirm('إلغاء الرحلة '+d.cancel+'؟'))return;act('admin_cancel_ride',{p_ride:+d.cancel},'انلغت')}
  if(d.docs){const box=$('docs_'+d.docs),names=['photo','nationality','license','registration','registration_back','front','back','right','left'];const {data,error}=await db.storage.from('driver-docs').createSignedUrls(names.map(n=>`${d.docs}/${n}.jpg`),600);if(error)return say(error.message);const label=['الشخصية','الجنسية','إجازة السوق','السنوية وجه','السنوية ظهر','أمام','خلف','يمين','يسار'];box.innerHTML=data.map((u,i)=>u.signedUrl?`<p>${label[i]}</p><a href="${esc(u.signedUrl)}" target="_blank" rel="noopener"><img src="${esc(u.signedUrl)}" alt="${label[i]}" style="width:100%;border-radius:12px"></a>`:'').join('')}
- if(d.ok||d.no){let note='';if(d.no){note=prompt('سبب الرفض؟');if(note===null)return}const {error}=await db.rpc('review_application',{p_id:d.ok||d.no,p_approve:!!d.ok,p_note:note});say(error?error.message:'تم ✓');refresh()}
- if(d.top){const n=Math.round(+$('amt_'+d.top).value);if(!n)return say('اكتب المبلغ');if(!confirm('إضافة '+money(n)+'؟'))return;e.target.disabled=true;const {error}=await db.rpc('top_up',{p_driver:d.top,p_amount:n,p_note:''});e.target.disabled=false;say(error?error.message:'تم الشحن ✓');if(!error)$('amt_'+d.top).value='';$('drivers').dataset.h='';refresh()}
+ if(d.ok||d.no){let note='';if(d.no){note=prompt('سبب الرفض؟');if(note===null)return}act('review_application',{p_id:d.ok||d.no,p_approve:!!d.ok,p_note:note},'تم ✓')}
+ if(d.top){const i=$('amt_'+d.top),n=Math.round(+i.value);if(!n)return say('اكتب المبلغ');if(!confirm((n>0?'إضافة ':'خصم ')+money(Math.abs(n))+'؟'))return;b.disabled=true;i.value='';await act('top_up',{p_driver:d.top,p_amount:n,p_note:''},'تم ✓');b.disabled=false}
  if(d.active){done(await db.from('drivers').update({active:d.to=='1'}).eq('id',d.active).select(),'تم ✓');refresh()}
+ if(id=='addstaff'){const p=$('sphone').value.trim();if(!okPhone(p))return say('اكتب رقم صحيح');if(await act('staff_add',{p_phone:p,p_label:$('slabel').value.trim()},'تمت الإضافة ✓')){$('sphone').value='';$('slabel').value=''}}
+ if(d.unstaff){if(!confirm('حذف الموظف؟'))return;act('staff_remove',{p_id:d.unstaff},'انحذف')}
 });
 start();
 </script></body></html>
