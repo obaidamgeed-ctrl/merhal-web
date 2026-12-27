@@ -1,10 +1,10 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#173B75"><title>إدارة مرحال</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap">
 <style>
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:#E8EEF7;color:#132a55;font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif}
+body{margin:0;background:#E8EEF7;color:#132a55;font-family:'Readex Pro',Tahoma,sans-serif}
 .app{max-width:430px;margin:auto;min-height:100vh;padding-bottom:84px;position:relative}
 header{background:#173B75;color:#fff;text-align:center;padding:12px;font-weight:900;font-size:1.2rem}
 .card{background:#fff;border-radius:20px;padding:16px;margin:12px;box-shadow:0 6px 18px #173b7522}
@@ -162,7 +162,7 @@ function mapLayer(m){
   const g=new google.maps.Map(d,{...pos(),disableDefaultUI:true,clickableIcons:false,gestureHandling:'none',keyboardShortcuts:false,isFractionalZoomEnabled:true});
   let done=false,timer;const sync=()=>g.moveCamera(pos());
   const fit=()=>{const r=m.getContainer().getBoundingClientRect();if(!r.height)return;let top=r.bottom;
-   document.querySelectorAll('.sheet,#trip,nav,#list').forEach(e=>{const b=e.getBoundingClientRect();if(b.height&&b.width>r.width/2&&b.top>r.top+r.height*.25&&b.top<top)top=b.top});
+   document.querySelectorAll('.sheet,#trip,nav,#list,#s-home').forEach(e=>{const b=e.getBoundingClientRect();if(b.height&&b.width>r.width/2&&b.top>r.top+r.height*.25&&b.top<top)top=b.top});
    const v=Math.round(r.bottom-top);if(v!==cut){cut=v;d.style.bottom=v+'px';sync()}};
   const fail=()=>{if(done)return;done=true;gfails.delete(fail);clearInterval(timer);m.off('move zoom zoomend resize',sync);d.remove();baseLayer(m)};
   gfails.add(fail);m.on('move zoom zoomend resize',sync);
