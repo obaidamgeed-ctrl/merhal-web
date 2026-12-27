@@ -80,6 +80,8 @@ section[data-page=home] #live{position:fixed!important;top:0;bottom:0;left:0;rig
 #trip .card{margin:0;border-radius:28px 28px 0 0;box-shadow:0 -8px 30px #0d255730}
 #trip:not(.donev) .radar{transform:scale(.6);margin-top:-24px;margin-bottom:-24px}
 #trip.donev{top:0;max-height:none;background:#fff}#trip.donev .card{box-shadow:none;padding-top:60px}
+.pic{width:96px;height:96px;border-radius:50%;margin:8px auto;background:#e4eaf5 center/cover no-repeat;display:grid;place-items:center;border:3px solid #FF8A24}.pic:not(.has)::after{content:'👤';font-size:44px}.avapick{display:block;text-align:center;color:#FF8A24;font-weight:700;margin-bottom:10px}
+section[data-page=me] .card{margin-top:56px}
 #order #map{position:fixed;top:0;bottom:0;left:0;right:0;max-width:430px;margin:auto;height:auto!important;border-radius:0}
 #order .pane{position:fixed;inset:0;max-width:430px;margin:auto;background:#fff;z-index:1200;overflow:auto;padding:16px 20px 100px;text-align:center}
 #order .sheet{position:fixed;bottom:0;left:0;right:0;max-width:430px;margin:auto;background:#fff;border-radius:28px 28px 0 0;box-shadow:0 -8px 30px #0d255730;z-index:1100;padding:14px 16px 16px;max-height:60vh;overflow:auto}
@@ -204,6 +206,21 @@ function bell(){
   try{await subscribe();b.remove();say('تفعلت الإشعارات ✓')}catch(e){say('ما تفعلت: '+e.message)}};
  document.body.appendChild(b);
 }
+const picCache={};
+async function photo(path){
+ const c=picCache[path];if(c&&Date.now()-c.t<(c.u?3000000:60000))return c.u;
+ const [bucket,...rest]=path.split('/'),{data}=await db.storage.from(bucket).createSignedUrl(rest.join('/'),3600);
+ picCache[path]={u:data&&data.signedUrl||'',t:Date.now()};return picCache[path].u;
+}
+function fillPics(){document.querySelectorAll('[data-pic]').forEach(async el=>{const u=await photo(el.dataset.pic);if(u){el.style.backgroundImage=`url("${u}")`;el.classList.add('has')}})}
+const pic=path=>`<div class="pic" data-pic="${esc(path)}"></div>`;
+const age=d=>Math.floor((Date.now()-new Date(d))/31557600000);
+async function loadBirth(){const {data}=await db.from('profiles').select().eq('id',me);if(data&&data[0]&&$('bdate'))$('bdate').value=data[0].birth_date}
+async function saveBirth(){
+ const v=$('bdate').value;if(!v||age(v)<5||age(v)>100){say('اختار تاريخ ميلاد صحيح');return false}
+ const {error}=await db.from('profiles').upsert({id:me,birth_date:v});if(error){say(error.message);return false}return true;
+}
+const birthField=()=>`<label>تاريخ الميلاد<input type="date" id="bdate"></label>`;
 async function start(){
  if(!window.supabase)return say('ما تحمّلت المكتبة، تأكد من الإنترنت');
  db=supabase.createClient('https://nibngozxjbsogbwptpln.supabase.co','sb_publishable_usSUhjkxTxrmS_RVPBQ-Uw_MUm7a2Iv');
@@ -229,6 +246,11 @@ function search(){
  put('quick',places.slice(0,6).map(x=>`<button data-place="${x.id}">${esc(x.name)}</button>`).join(''));
 }
 document.addEventListener('input',e=>{if(e.target.id=='find')search()});
+async function square(file){const im=await createImageBitmap(file),m=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=400;c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,400,400);return new Promise(r=>c.toBlob(r,'image/jpeg',.82))}
+document.addEventListener('change',async e=>{
+ if(e.target.id!='avafile'||!e.target.files[0])return;
+ try{const {error}=await db.storage.from('avatars').upload(me+'.jpg',await square(e.target.files[0]),{upsert:true,contentType:'image/jpeg'});if(error)throw error;delete picCache['avatars/'+me+'.jpg'];fillPics();say('تغيرت الصورة ✓')}catch(x){say('ما انرفعت الصورة: '+x.message)}
+});
 function setStep(v){
  if(v!='home'&&!history.state)history.pushState(1,'');
  $('order').dataset.step=v;document.body.classList.toggle('flow',v!='home');
@@ -291,7 +313,7 @@ async function wallet(){
 }
 async function config(){const p=await db.from('places').select().order('name');if(p.data){const changed=JSON.stringify(places)!=JSON.stringify(p.data);places=p.data;drawPlaces(map,places);if(changed)search()}const [t,c]=await Promise.all([db.from('vehicle_types').select().order('sort'),db.from('settings').select().eq('id',1)]);if(t.data){types=t.data;drawTypes()}if(c.data)cfg=c.data[0]||{}}
 const sos=()=>`<div class="row">${cfg.police_phone?`<a class="call" style="flex:1;background:#c62828" href="tel:${esc(cfg.police_phone)}">🚨 الشرطة</a>`:''}${cfg.support_phone?`<a class="call" style="flex:1;background:#c62828" href="tel:${esc(cfg.support_phone)}">🆘 الدعم</a>`:''}</div>`;
-function enter(){$('login').hidden=true;if(map)setTimeout(()=>map.invalidateSize(),50);setStep('home');locate();put('profile',`<h2>حسابي</h2><p>${esc(user.name)}</p><p dir="ltr">${esc(user.phone)}</p><button id="out">تعديل المعلومات</button><p><a href="privacy.html">سياسة الخصوصية</a></p>`)}
+function enter(){$('login').hidden=true;if(map)setTimeout(()=>map.invalidateSize(),50);setStep('home');locate();put('profile',`<h2>حسابي</h2>${pic('avatars/'+me+'.jpg')}<label class="avapick">📷 تغيير الصورة<input type="file" accept="image/*" id="avafile" hidden></label><p style="text-align:center"><b>${esc(user.name)}</b><br><span dir="ltr">${esc(user.phone)}</span></p>${birthField()}<button class="go" id="savebirth">حفظ</button><button id="out">تعديل المعلومات</button><p><a href="privacy.html">سياسة الخصوصية</a></p>`);fillPics();loadBirth()}
 let riding=false,cfgAt=0,walletAt=0,lastState='';
 const pace=()=>document.hidden?(riding?15000:0):riding?4000:30000;
 async function refresh(){
@@ -307,8 +329,9 @@ async function refresh(){
   track(show?r:null);
   if(!show)put('trip','');
   else if(r.status=='waiting')put('trip',`<div class="card" style="text-align:center"><div class="radar">${I.car}</div><h2>جاري البحث عن سائق قريب...</h2><p>${esc(r.destination)} - ${money(r.price)}</p><button data-cancel="${r.id}">إلغاء الطلب</button></div>`);
-  else if(r.status=='accepted')put('trip',`<div class="card"><h2>رحلة رقم ${r.id}</h2><p><b>الكابتن ${esc(r.driver_name)}</b></p><p>${esc(r.driver_car)}</p>${tel(r.driver_phone)}${sos()}<div class="line"><span>الوجهة</span><b>${esc(r.destination)}</b></div><div class="line"><span>الأجرة (${payName(r.pay)})</span><b>${money(r.price)}</b></div>${r.is_open?`<div class="line"><span>المسافة المقطوعة</span><b>${r.distance_km||0} كم</b></div>`:''}<button class="blue">${r.driver_lat!=null?'السائق بالطريق إليك 🚕':'بانتظار موقع السائق...'}</button></div>`);
+  else if(r.status=='accepted')put('trip',`<div class="card"><h2>رحلة رقم ${r.id}</h2>${pic('driver-docs/'+r.driver_id+'/photo.jpg')}<p style="text-align:center"><b>الكابتن ${esc(r.driver_name)}</b></p><p style="text-align:center">${esc(r.driver_car)}</p>${tel(r.driver_phone)}${sos()}<div class="line"><span>الوجهة</span><b>${esc(r.destination)}</b></div><div class="line"><span>الأجرة (${payName(r.pay)})</span><b>${money(r.price)}</b></div>${r.is_open?`<div class="line"><span>المسافة المقطوعة</span><b>${r.distance_km||0} كم</b></div>`:''}<button class="blue">${r.driver_lat!=null?'السائق بالطريق إليك 🚕':'بانتظار موقع السائق...'}</button></div>`);
   else put('trip',`<div class="card" style="text-align:center"><div class="check">✓</div><h2>تمت الرحلة</h2><p>شكراً لاستخدامك تكسي مرحال</p><div class="line"><span>الأجرة (${payName(r.pay)})</span><b>${money(r.price)}</b></div><p>قيّم السائق</p><div class="stars">${[1,2,3,4,5].map(n=>`<button data-rate="${n}" data-id="${r.id}" aria-label="${n} نجوم">${n<=(r.rating||0)?'★':'☆'}</button>`).join('')}</div><button class="go" data-ok="${r.id}">تم</button></div>`);
+  fillPics();
   const st={waiting:'قيد البحث',accepted:'جارية',done:'مكتملة',cancelled:'ملغاة'};
   if(tab=='trips')put('history',data.length?data.map(x=>`<div class="card"><small>رحلة رقم ${x.id} - ${esc(x.car_type)}</small><br><b>${esc(x.destination)}</b><p>${money(x.price)} - ${st[x.status]}</p><small>${new Date(x.created_at).toLocaleString('ar-IQ')}</small></div>`).join(''):'<div class="card">ماكو رحلات بعد.</div>');
  }catch(e){say('صار خطأ: '+e.message)}finally{busy=false}
@@ -329,6 +352,7 @@ document.addEventListener('click',async e=>{
  if(b.id=='back'){const at=$('order').dataset.step;purpose='dest';if(at=='search'||open){open=false;setStep('home')}else setStep('search')}
  if(b.id=='gps')locate((ok,ll)=>{if(!ok)return say('اسمح بالموقع من إعدادات المتصفح');if($('order').dataset.step=='map')moved()});
  if(d.pay)setPay(d.pay);
+ if(b.id=='savebirth'){if(await saveBirth())say('انحفظ ✓')}
  if(d.tab)go(d.tab);
  if(d.kind){kind=+d.kind;drawTypes()}
  if(b.id=='ask'){

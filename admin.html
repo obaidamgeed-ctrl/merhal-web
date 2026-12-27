@@ -158,6 +158,21 @@ function bell(){
   try{await subscribe();b.remove();say('تفعلت الإشعارات ✓')}catch(e){say('ما تفعلت: '+e.message)}};
  document.body.appendChild(b);
 }
+const picCache={};
+async function photo(path){
+ const c=picCache[path];if(c&&Date.now()-c.t<(c.u?3000000:60000))return c.u;
+ const [bucket,...rest]=path.split('/'),{data}=await db.storage.from(bucket).createSignedUrl(rest.join('/'),3600);
+ picCache[path]={u:data&&data.signedUrl||'',t:Date.now()};return picCache[path].u;
+}
+function fillPics(){document.querySelectorAll('[data-pic]').forEach(async el=>{const u=await photo(el.dataset.pic);if(u){el.style.backgroundImage=`url("${u}")`;el.classList.add('has')}})}
+const pic=path=>`<div class="pic" data-pic="${esc(path)}"></div>`;
+const age=d=>Math.floor((Date.now()-new Date(d))/31557600000);
+async function loadBirth(){const {data}=await db.from('profiles').select().eq('id',me);if(data&&data[0]&&$('bdate'))$('bdate').value=data[0].birth_date}
+async function saveBirth(){
+ const v=$('bdate').value;if(!v||age(v)<5||age(v)>100){say('اختار تاريخ ميلاد صحيح');return false}
+ const {error}=await db.from('profiles').upsert({id:me,birth_date:v});if(error){say(error.message);return false}return true;
+}
+const birthField=()=>`<label>تاريخ الميلاد<input type="date" id="bdate"></label>`;
 async function start(){
  if(!window.supabase)return say('ما تحمّلت المكتبة، تأكد من الإنترنت');
  db=supabase.createClient('https://nibngozxjbsogbwptpln.supabase.co','sb_publishable_usSUhjkxTxrmS_RVPBQ-Uw_MUm7a2Iv');
@@ -209,7 +224,8 @@ async function drivers(){
 }
 async function apps(){
  const list=must(await db.from('applications').select().eq('status','pending').order('created_at'));
- put('apps',`<div class="card"><h2>طلبات السواق (${list.length})</h2></div>`+list.map(x=>`<div class="card"><b>${esc(x.name)}</b><p dir="ltr">${esc(x.phone)}</p><p>${esc(x.car)} - ${esc(vname(x.vehicle))}</p><button data-docs="${x.id}">عرض المستمسكات</button><div id="docs_${x.id}"></div><div class="row"><button class="go" data-ok="${x.id}">قبول</button><button data-no="${x.id}">رفض</button></div></div>`).join(''));
+ const born={};for(const p of must(await db.from('profiles').select()))born[p.id]=p.birth_date;
+ put('apps',`<div class="card"><h2>طلبات السواق (${list.length})</h2></div>`+list.map(x=>`<div class="card"><b>${esc(x.name)}</b><p dir="ltr">${esc(x.phone)}</p><p>${esc(x.car)} - ${esc(vname(x.vehicle))}</p><p>المواليد: ${born[x.id]?born[x.id]+' (العمر '+age(born[x.id])+')':'—'}</p><button data-docs="${x.id}">عرض المستمسكات</button><div id="docs_${x.id}"></div><div class="row"><button class="go" data-ok="${x.id}">قبول</button><button data-no="${x.id}">رفض</button></div></div>`).join(''));
 }
 async function msgs(){
  const list=must(await db.from('broadcasts').select().order('id',{ascending:false}).limit(20));
