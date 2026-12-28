@@ -377,7 +377,7 @@ function mapLayer(m){
   /* keep the Google logo above any bottom panel: shorten its div and re-centre it */
   const pos=()=>{const el=m.getContainer(),c=cut?m.containerPointToLatLng([el.offsetWidth/2,(el.offsetHeight-cut)/2]):m.getCenter();return{center:{lat:c.lat,lng:c.lng},zoom:m.getZoom()}};
   const g=new google.maps.Map(d,{...pos(),disableDefaultUI:true,clickableIcons:false,gestureHandling:'none',keyboardShortcuts:false,isFractionalZoomEnabled:true,styles:[
-   {featureType:'poi',stylers:[{visibility:'off'}]},{featureType:'transit',stylers:[{visibility:'off'}]},
+   
    {featureType:'landscape.natural',elementType:'geometry',stylers:[{color:'#f4f0e6'}]},{featureType:'landscape.man_made',elementType:'geometry',stylers:[{color:'#f5f6f8'}]},
    {featureType:'road',elementType:'geometry',stylers:[{color:'#c3cedd'}]},{featureType:'road',elementType:'labels.icon',stylers:[{visibility:'off'}]},
    {featureType:'water',elementType:'geometry',stylers:[{color:'#b9d7f5'}]}]});
