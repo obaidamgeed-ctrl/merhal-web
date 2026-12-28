@@ -148,7 +148,7 @@ body #openbtn i{display:block;width:88px;height:88px;border-radius:50%;backgroun
 #dialcap{display:inline-block;background:var(--soft);color:var(--ink);border-radius:30px;padding:11px 22px;margin:0;font-weight:600}
 /* menu */
 #menubtn{position:fixed;top:10px;right:max(10px,calc(50% - 205px));width:48px;height:48px;margin:0;padding:0;border:0;border-radius:16px;background:#fff;color:var(--ink);font-size:1.4rem;box-shadow:0 4px 14px #0002;z-index:1600}
-body.flow #menubtn,body:has(.full:not([hidden])) #menubtn{display:none}.car-mv{background:none;border:0;transition:transform 1.5s linear}.leaflet-zoom-anim .car-mv{transition:none}html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}@keyframes fadein{from{opacity:0}}[data-page]:not([hidden]),#login:not([hidden]),#otp{animation:fadein .28s ease-out}button,a,.mi{touch-action:manipulation}.box .mi:active{opacity:.55}body #login{background:linear-gradient(#1f4c98,#173B75 45%,#0B1F47);color:#fff}body #login h2{color:#fff}body #login p,body #login label,body #login small{color:#c9d5ee}body #login input,body #login select{background:#fff;color:#10182b}body #login .go{background:#FF8A24;color:#fff}body #login p a,body #login small a{color:#ffb066}body #login button:not(.go){background:#ffffff1f;color:#fff}
+body.flow #menubtn,body:has(.full:not([hidden])) #menubtn{display:none}body #login.first #name,body #login.first #car,body #login.first #plate{display:none}.car-mv{background:none;border:0;transition:transform 1.5s linear}.leaflet-zoom-anim .car-mv{transition:none}html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}@keyframes fadein{from{opacity:0}}[data-page]:not([hidden]),#login:not([hidden]),#otp{animation:fadein .28s ease-out}button,a,.mi{touch-action:manipulation}.box .mi:active{opacity:.55}body #login{background:linear-gradient(#1f4c98,#173B75 45%,#0B1F47);color:#fff}body #login h2{color:#fff}body #login p,body #login label,body #login small{color:#c9d5ee}body #login input,body #login select{background:#fff;color:#10182b}body #login .go{background:#FF8A24;color:#fff}body #login p a,body #login small a{color:#ffb066}body #login button:not(.go){background:#ffffff1f;color:#fff}
 body nav.drawer{display:flex;flex-direction:column;gap:6px;top:0;bottom:0;right:0;left:auto;width:250px;margin:0;padding:76px 14px;background:#fff;border-radius:28px 0 0 28px;box-shadow:-10px 0 30px #0003;transform:translateX(110%);visibility:hidden;transition:.22s;z-index:1550}
 body.menu-open nav.drawer{transform:none;visibility:visible}
 body nav.drawer button{flex:0 0 auto;text-align:right;color:var(--ink);font-size:1.05rem;padding:14px;border-radius:16px;opacity:1}body nav.drawer button br{display:none}body nav.drawer button.on{background:var(--soft);color:var(--ink)}
@@ -505,6 +505,11 @@ function ring(waiting){
  document.body.appendChild(box);beep();ringing=setInterval(beep,2000);
 }
 let user=load('merhal_driver'),online=false,map,marks=[],shown='',skip=[],period=1;
+/* a returning captain only types the number: the account comes back after the WhatsApp code */
+function loginStep(first){const l=$('login');l.classList.toggle('first',first);l.querySelector('h2').textContent=first?'دخول الكابتن':'معلومات الكابتن';l.querySelector('p').textContent=first?'اكتب رقم هاتفك':'أدخل معلوماتك ومعلومات المركبة'}
+async function myDriver(phone){
+ let x=(await db.from('applications').select('name,car').eq('id',me)).data?.[0]||(await db.from('drivers').select('name,car').eq('id',me)).data?.[0];
+ if(!x)return null;const c=String(x.car||''),i=c.lastIndexOf(' - ');return{name:x.name,phone,car:i<0?c:c.slice(0,i),plate:i<0?'':c.slice(i+3)}}
 function enter(){$('login').hidden=true;if(map)setTimeout(()=>map.invalidateSize(),50);put('ava',pic('driver-docs/'+me+'/photo.jpg'));put('profile',`${pic('driver-docs/'+me+'/photo.jpg')}<p>${esc(user.name)}</p><p dir="ltr">${esc(user.phone)}</p><p>${esc(user.car)} - ${esc(user.plate)}</p>${birthField()}<button class="go" id="savebirth">حفظ تاريخ الميلاد</button><button id="out">تعديل المعلومات</button><p><a href="privacy.html">سياسة الخصوصية</a></p>`);fillPics();loadBirth()}
 const POWER='<svg class="ic" viewBox="0 0 64 64" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:4.4;stroke-linecap:round;stroke-linejoin:round;width:44px;height:44px"><path d="M32 7v24"/><path d="M19 14a22 22 0 1 0 26 0"/></svg>';
 const amt=(n,sign)=>`<bdi dir="ltr">${sign&&n>0?'+':''}${Number(n).toLocaleString('en-US')}</bdi> د.ع`;
@@ -578,9 +583,12 @@ async function refresh(){
 }
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(b.id=='begin'){const sp=$('splash');sp.style.transition='opacity .35s';sp.style.opacity=0;sp.style.pointerEvents='none';setTimeout(()=>sp.hidden=true,350);if(user&&isVerified(user.phone))enter();else{if(user)for(const k of ['name','phone','car','plate'])$(k).value=user[k]||'';$('login').hidden=false}}
- if(b.id=='enter'){const u={};for(const k of ['name','phone','car','plate'])u[k]=$(k).value.trim();if(!u.name||!u.car||!u.plate||!okPhone(u.phone))return say('عبّي كل الخانات، والرقم مثل 07712345678');if(!await verifyPhone(u.phone))return;user=u;save('merhal_driver',u);enter();refresh()}
- if(b.id=='out'){for(const k of ['name','phone','car','plate'])$(k).value=user[k];$('login').hidden=false;go('home')}
+ if(b.id=='begin'){const sp=$('splash');sp.style.transition='opacity .35s';sp.style.opacity=0;sp.style.pointerEvents='none';setTimeout(()=>sp.hidden=true,350);if(user&&isVerified(user.phone))enter();else{if(user)for(const k of ['name','phone','car','plate'])$(k).value=user[k]||'';loginStep(!user);$('login').hidden=false}}
+ if(b.id=='enter'){const u={};for(const k of ['name','phone','car','plate'])u[k]=$(k).value.trim();
+  if($('login').classList.contains('first')){if(!okPhone(u.phone))return say('اكتب رقم صحيح مثل 07712345678');b.disabled=true;
+   try{if(!await verifyPhone(u.phone))return;const old=await myDriver(u.phone);if(old){user=old;save('merhal_driver',old);enter();refresh()}else{loginStep(false);say('رقم جديد، أكمل معلوماتك')}}finally{b.disabled=false}return}
+  if(!u.name||!u.car||!u.plate||!okPhone(u.phone))return say('عبّي كل الخانات، والرقم مثل 07712345678');if(!await verifyPhone(u.phone))return;user=u;save('merhal_driver',u);enter();refresh()}
+ if(b.id=='out'){loginStep(false);for(const k of ['name','phone','car','plate'])$(k).value=user[k];$('login').hidden=false;go('home')}
  if(d.tab){go(d.tab);fillPics();if(d.tab=='me')loadBirth()}
  if(b.id=='gps')locate();
  if(b.id=='savebirth'){if(await saveBirth())say('انحفظ ✓')}
