@@ -410,6 +410,9 @@ function bell(){
   if(await Notification.requestPermission()!='granted')return say('الإشعارات مرفوضة، اسمح بيها من إعدادات الموقع');
   try{await subscribe();b.remove();say('تفعلت الإشعارات ✓')}catch(e){say('ما تفعلت: '+e.message)}};
  document.body.appendChild(b);
+ /* ask on the first tap, so nobody has to find the bell */
+ if(canPush()&&Notification.permission=='default'){const ask=e=>{if(!me||b.contains(e.target))return;removeEventListener('click',ask,true);
+  Notification.requestPermission().then(p=>{if(p=='granted')return subscribe().then(()=>b.remove())}).catch(()=>{})};addEventListener('click',ask,true)}
 }
 const picCache={};
 async function photo(path){
