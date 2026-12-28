@@ -114,7 +114,7 @@ async function pull(){if(!chatRide||chatBusy)return;chatBusy=true;const id=chatR
  try{const {data,error}=await db.from('ride_messages').select().eq('ride_id',id).order('id');if(error||id!=chatRide)return;chatMsgs=data||[];drawChat();
   const last=chatMsgs.filter(m=>m.sender!=me).pop(),seen=load(chatKey())||0,fresh=!!last&&last.id>seen;
   if(chatOpen()){if(last)save(chatKey(),last.id);document.body.classList.remove('unread')}
-  else{document.body.classList.toggle('unread',fresh);if(fresh&&last.id>chatTold){chatTold=last.id;beep();say('💬 '+chatPeer+': '+last.body)}}
+  else{document.body.classList.toggle('unread',fresh);if(fresh&&last.id>chatTold){chatTold=last.id;beep();if(window.Android&&document.hidden)Android.ring('💬 رسالة جديدة',last.body);say('💬 '+chatPeer+': '+last.body)}}
  }finally{chatBusy=false}}
 function drawChat(){if(!chatOpen())return;const l=document.getElementById('msgs'),h=chatMsgs.map(m=>`<p class="${m.sender==me?'mine':''}">${esc(m.body)}</p>`).join('')||'<small>اكتب رسالتك أو اختار رد جاهز</small>';
  if(l.dataset.h!==h){l.dataset.h=h;l.innerHTML=h;l.scrollTop=l.scrollHeight}}
@@ -239,6 +239,7 @@ async function subscribe(){
 }
 const canPush=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
 function bell(){
+ if(window.Android)return;
  if(canPush()&&Notification.permission=='granted'){subscribe().catch(()=>{});return}
  const b=document.createElement('button');b.id='bell';b.textContent='🔔 فعّل الإشعارات';
  b.onclick=async()=>{beep();if(!canPush())return say('افتح الرابط بمتصفح Chrome حتى تشتغل الإشعارات');

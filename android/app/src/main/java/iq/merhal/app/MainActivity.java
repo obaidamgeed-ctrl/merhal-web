@@ -1,0 +1,103 @@
+package iq.merhal.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.webkit.*;
+import java.util.ArrayList;
+
+public class MainActivity extends Activity {
+    static final String HOST = "obaidamgeed-ctrl.github.io";
+    static final String BASE = "https://" + HOST + "/merhal-web/";
+    private WebView web;
+    private ValueCallback<Uri[]> files;
+    private GeolocationPermissions.Callback geo;
+    private String geoOrigin;
+
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        getWindow().setStatusBarColor(0xFF173B75);
+        getWindow().setNavigationBarColor(0xFF173B75);
+        web = new WebView(this);
+        setContentView(web);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setGeolocationEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        if (BuildConfig.PAGE.equals("driver.html")) web.addJavascriptInterface(new Bridge(), "Android");
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                Uri u = r.getUrl();
+                if (HOST.equals(u.getHost())) return false;
+                /* phone calls, WhatsApp and navigation open in their own apps */
+                if (r.isForMainFrame()) { try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { } return true; }
+                return false;
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
+                if (!origin.contains(HOST)) { cb.invoke(origin, false, false); return; }
+                if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) cb.invoke(origin, true, false);
+                else { geo = cb; geoOrigin = origin; ask(); }
+            }
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (files != null) files.onReceiveValue(null);
+                files = cb;
+                try { startActivityForResult(p.createIntent(), 7); } catch (Exception e) { files = null; return false; }
+                return true;
+            }
+        });
+        ask();
+        if (saved == null || web.restoreState(saved) == null) web.loadUrl(BASE + BuildConfig.PAGE);
+    }
+
+    private void ask() {
+        ArrayList<String> need = new ArrayList<>();
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            need.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            need.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            need.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), 1);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+        if (geo != null) {
+            geo.invoke(geoOrigin, checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED, false);
+            geo = null;
+        }
+    }
+
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        if (code == 7 && files != null) { files.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data)); files = null; }
+    }
+
+    @Override public void onBackPressed() {
+        if (web.canGoBack()) web.goBack(); else moveTaskToBack(true);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
+
+    class Bridge {
+        /* called by the captain page: keep sending my place while online or on a ride */
+        @JavascriptInterface public void state(boolean online, String ride, String token) {
+            runOnUiThread(() -> {
+                TripService.online = online;
+                TripService.ride = ride == null ? 0 : Long.parseLong(ride.isEmpty() ? "0" : ride);
+                TripService.token = token;
+                boolean on = (online || TripService.ride > 0) && !token.isEmpty();
+                Intent i = new Intent(MainActivity.this, TripService.class);
+                if (!on) { stopService(i); return; }
+                if (TripService.running || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
+                try { if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i); } catch (Exception e) { }
+            });
+        }
+        @JavascriptInterface public void ring(String title, String text) { TripService.ring(MainActivity.this, title, text); }
+    }
+}

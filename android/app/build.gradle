@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'iq.merhal.app'
+    compileSdk 34
+    defaultConfig { minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' }
+    buildFeatures { buildConfig true }
+    flavorDimensions 'who'
+    productFlavors {
+        rider { dimension 'who'; applicationId 'iq.merhal.rider'; resValue 'string','app_name','مرحال'; buildConfigField 'String','PAGE','"index.html"' }
+        captain { dimension 'who'; applicationId 'iq.merhal.captain'; resValue 'string','app_name','كابتن مرحال'; buildConfigField 'String','PAGE','"driver.html"' }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
