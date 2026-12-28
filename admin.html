@@ -247,17 +247,32 @@ async function subscribe(){
 }
 const canPush=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
 function bell(){
- if(window.Android)return;
- if(canPush()&&Notification.permission=='granted'){subscribe().catch(()=>{});return}
- const b=document.createElement('button');b.id='bell';b.textContent='🔔 فعّل الإشعارات';
- b.onclick=async()=>{beep();if(!canPush())return say('افتح الرابط بمتصفح Chrome حتى تشتغل الإشعارات');
-  if(await Notification.requestPermission()!='granted')return say('الإشعارات مرفوضة، اسمح بيها من إعدادات الموقع');
-  try{await subscribe();b.remove();say('تفعلت الإشعارات ✓')}catch(e){say('ما تفعلت: '+e.message)}};
- document.body.appendChild(b);
- /* ask on the first tap, so nobody has to find the bell */
- if(canPush()&&Notification.permission=='default'){const ask=e=>{if(!me||b.contains(e.target))return;removeEventListener('click',ask,true);
-  Notification.requestPermission().then(p=>{if(p=='granted')return subscribe().then(()=>b.remove())}).catch(()=>{})};addEventListener('click',ask,true)}
+ if(canPush()&&Notification.permission=='granted')subscribe().catch(()=>{});
+ if($('bell'))return;
+ const b=document.createElement('button');b.id='bell';b.textContent='🔔 فعّل الإشعارات';b.setAttribute('aria-label','الإشعارات');
+ b.onclick=openInbox;document.body.appendChild(b);checkInbox();setInterval(checkInbox,60000);
+ /* ask on the first tap, so nobody has to find a button */
+ if(!window.Android&&canPush()&&Notification.permission=='default'){const ask=e=>{if(!me)return;removeEventListener('click',ask,true);
+  Notification.requestPermission().then(p=>{if(p=='granted')return subscribe()}).catch(()=>{})};addEventListener('click',ask,true)}
 }
+/* notifications page: kept in the database, "read" and "cleared" remembered on this phone */
+let inbox=[];const ibKey=k=>'merhal_inbox_'+APP+'_'+k;
+async function checkInbox(){if(!me||document.hidden)return;const {data,error}=await db.rpc('my_inbox',{p_app:APP});if(error||!data)return;
+ const gone=load(ibKey('cleared'))||'';inbox=data.filter(n=>!gone||Date.parse(n.created_at)>Date.parse(gone));
+ const read=Date.parse(load(ibKey('read'))||0)||0;document.body.classList.toggle('newmsg',inbox.some(n=>Date.parse(n.created_at)>read));drawInbox()}
+function drawInbox(){const c=$('inbox');if(!c||c.hidden)return;const read=+c.dataset.read,fresh=inbox.filter(n=>Date.parse(n.created_at)>read).length;
+ const ask=!window.Android&&canPush()&&Notification.permission!='granted';
+ const h=(ask?'<button type="button" id="ibask">فعّل الإشعارات حتى توصلك والتطبيق مسدود</button>':'')+(inbox.length?`<div class="ibar"><span>${fresh?fresh+' غير مقروء':'كلها مقروءة'}</span>${fresh?'<button type="button" id="ibread">تعليم الكل كمقروء</button>':''}</div>`+inbox.map(n=>`<article class="${Date.parse(n.created_at)>read?'new':''}"><i>${IC.bell}</i><div><b>${esc(n.title)}</b><p>${esc(n.body)}</p><small>${new Date(n.created_at).toLocaleString('ar-IQ-u-nu-latn',{dateStyle:'short',timeStyle:'short'})}</small></div></article>`).join(''):'<p class="none">ماكو إشعارات بعد</p>');
+ const l=c.querySelector('#iblist');if(l.dataset.h!==h){l.dataset.h=h;l.innerHTML=h}}
+function openInbox(){let c=$('inbox');
+ if(!c){c=document.createElement('div');c.id='inbox';c.hidden=true;c.innerHTML=`<header><button type="button" id="ibx" aria-label="رجوع">→</button><h2>الإشعارات</h2><button type="button" id="ibclear" aria-label="مسح الكل">${IC.trash}</button></header><div id="iblist"></div>`;document.body.appendChild(c)}
+ if(!c.hidden)return;c.hidden=false;c.dataset.read=Date.parse(load(ibKey('read'))||0)||0;c.querySelector('#iblist').dataset.h='';history.pushState({inbox:1},'');drawInbox();checkInbox().then(()=>{if(inbox.length)save(ibKey('read'),inbox[0].created_at);document.body.classList.remove('newmsg')})}
+addEventListener('click',e=>{const t=e.target.closest('#ibx,#ibread,#ibclear,#ibask');if(!t)return;
+ if(t.id=='ibx')return history.back();
+ if(t.id=='ibask')return void Notification.requestPermission().then(p=>{if(p=='granted')return subscribe().then(drawInbox);say('اسمح بالإشعارات من إعدادات الموقع')}).catch(x=>say('ما تفعلت: '+x.message));
+ if(t.id=='ibclear'){if(!inbox.length)return;if(!t.dataset.sure){t.dataset.sure=1;say('اضغط مرة ثانية لمسح الكل');setTimeout(()=>delete t.dataset.sure,3000);return}save(ibKey('cleared'),inbox[0].created_at);inbox=[]}
+ if(inbox.length)save(ibKey('read'),inbox[0].created_at);$('inbox').dataset.read=Date.now();document.body.classList.remove('newmsg');drawInbox()});
+addEventListener('popstate',e=>{const c=$('inbox');if(c&&!c.hidden){e.stopImmediatePropagation();c.hidden=true}});
 const picCache={};
 async function photo(path){
  const c=picCache[path];if(c&&Date.now()-c.t<(c.u?3000000:60000))return c.u;
