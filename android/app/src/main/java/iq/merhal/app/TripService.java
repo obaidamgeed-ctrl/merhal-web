@@ -24,7 +24,7 @@ public class TripService extends Service implements LocationListener {
     static volatile String token = "";
     private final ExecutorService net = Executors.newSingleThreadExecutor();
     private PowerManager.WakeLock lock;
-    private long sent;
+    private long sent, gpsAt;
 
     @Override public IBinder onBind(Intent i) { return null; }
 
@@ -59,7 +59,7 @@ public class TripService extends Service implements LocationListener {
             LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE);
             lm.removeUpdates(this);
             for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER})
-                if (lm.getAllProviders().contains(p)) lm.requestLocationUpdates(p, 4000, 0, this, Looper.getMainLooper());
+                if (lm.getAllProviders().contains(p)) lm.requestLocationUpdates(p, 1000, 0, this, Looper.getMainLooper());
             if (lock == null) { lock = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "merhal:trip"); lock.acquire(12 * 60 * 60 * 1000L); }
             running = true;
         } catch (SecurityException e) { stopSelf(); }
@@ -70,7 +70,9 @@ public class TripService extends Service implements LocationListener {
         long now = SystemClock.elapsedRealtime(), r = ride;
         /* skip rough network fixes: they would jump the car and inflate open-trip distance */
         if (l.hasAccuracy() && l.getAccuracy() > 60) return;
-        if (now - sent < (r > 0 ? 4000 : 20000)) return;
+        /* rough network fixes between good GPS ones make the car zigzag */
+        if (LocationManager.GPS_PROVIDER.equals(l.getProvider())) gpsAt = now; else if (now - gpsAt < 10000) return;
+        if (now - sent < (r > 0 ? 1900 : 20000)) return;
         sent = now;
         final String fn = r > 0 ? "set_driver_location" : "ping_location", t = token;
         final String body = String.format(Locale.US, r > 0 ? "{\"ride\":" + r + ",\"lat\":%f,\"lng\":%f}" : "{\"lat\":%f,\"lng\":%f}", l.getLatitude(), l.getLongitude());
