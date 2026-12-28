@@ -132,6 +132,14 @@ setInterval(()=>{chatTick++;if(chatRide&&!document.hidden&&(chatOpen()||chatTick
 const chatBtn=who=>`<button type="button" class="chatbtn" data-chat>💬 مراسلة ${who}</button>`;
 const tel=p=>`<a class="call" href="tel:${esc(String(p||'').replace(/[^0-9+]/g,''))}">📞 اتصال ${esc(p)}</a>`;
 const okPhone=p=>/^(\+964|0)7\d{9}$/.test(p);
+async function leave(b,key){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='اضغط مرة ثانية للخروج';setTimeout(()=>{delete b.dataset.sure;b.textContent='تسجيل الخروج'},4000);return}
+ b.disabled=true;await db.auth.signOut({scope:'local'}).catch(()=>{});localStorage.removeItem(key);location.reload()}
+/* live check under the phone box */
+function phoneHint(){const el=$('phone'),h=$('phint');if(!h)return;const v=el.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+]/g,'').replace(/^\+964/,'0');if(v!==el.value)el.value=v;
+ const n=v.length,ok=okPhone(v),bad=(n>1&&!v.startsWith('07'))||n>11,left=11-n;h.className='ph'+(ok?' ok':bad?' bad':'');el.classList.toggle('ok',ok);
+ h.querySelector('b').style.width=Math.min(100,n/11*100)+'%';
+ h.querySelector('span').textContent=!n?'رقم يبدأ بـ 07 ومن 11 رقم':ok?'✓ رقم صحيح':bad?'الرقم يبدأ بـ 07 ومن 11 رقم':left==1?'باقي رقم واحد':left==2?'باقي رقمان':`باقي ${left} أرقام`}
+addEventListener('input',e=>{if(e.target.id=='phone')phoneHint()});
 let db,me,authUser,busy=false,tab='home',last='';
 const intl=p=>'+964'+p.replace(/^(\+964|0)/,'');
 const isVerified=p=>!!(authUser&&authUser.phone_confirmed_at&&authUser.phone===intl(p).slice(1));
