@@ -1,6 +1,5 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#173B75"><title>تكسي مرحال</title>
+<!doctype html><html lang="ar" dir="rtl"><head><link rel="preconnect" href="https://cdn.jsdelivr.net"><link rel="preconnect" href="https://maps.googleapis.com"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#173B75"><title>تكسي مرحال</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
 <style>
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -258,8 +257,6 @@ body.flow nav,body.flow #bell{display:none}
 <section data-page="me" hidden><div class="card" id="profile"></div></section>
 </div>
 <button id="menubtn" aria-label="القائمة"><svg class="ic" viewBox="0 0 64 64" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:4.4;stroke-linecap:round;stroke-linejoin:round"><path d="M10 17h44M10 32h44M10 47h44"/></svg></button><nav class="drawer"><button data-tab="home" class="on"><i></i><br>الرئيسية</button><button data-tab="wallet"><i></i><br>محفظتي</button><button data-tab="trips"><i></i><br>رحلاتي</button><button data-tab="me"><i></i><br>حسابي</button></nav><script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 /* draggable bottom sheets */
@@ -720,4 +717,4 @@ html body #s-home.ex :is(#wherego,#quick,#openbtn,#dialcap){display:none!importa
 html body #s-city .xh button{width:auto;flex:0 0 auto;margin:0;padding:8px 14px;border-radius:14px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 html body #s-city .chips button{flex:1 1 29%;width:auto;margin:0;padding:11px 4px;border-radius:16px;font-weight:700;border-width:2px!important;border-style:solid!important;border-color:var(--c,#FF8A24)!important}
-</style></body></html>
+</style><style>html body #openbtn{animation:none!important}</style><script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script></body></html>
