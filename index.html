@@ -654,7 +654,7 @@ let ext=false,xfrom=null,xto=null,xgov=null,xd=null,iq=null,xl=null,xcredit=fals
 const COL=['#f5a623','#2bbbad','#4caf7d','#9ccc4f','#ef6461','#d4c24a','#5b9df0','#e573b5','#8c8ce0','#ff8a24'];
 function xhome(){$('s-home').classList.toggle('ex',ext);document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',(b.dataset.mode=='ex')==ext));
  const set=(id,v,none)=>$(id).querySelector('span').textContent=v?v.name:none;set('xfrom',xfrom,'حدد موقع انطلاقك');set('xcity',xto,'اختر مدينة الوصول');$('xgo').disabled=!(xfrom&&xto)}
-function xclear(){if(xl){xl.remove();xl=null}}
+function xclear(){if(xl){xl.remove();xl=null}if(xr&&xr.remove){xr.remove();xr=null}}
 const _setStep=setStep;setStep=v=>{_setStep(v);if(v!='city'){xclear();$('order').classList.remove('picked')}if(v=='home')xhome()};
 const _toMap=toMap;toMap=p=>{if(ext&&p=='dest')return openCity();_toMap(p=='xfrom'?'pickup':p);if(p=='xfrom'){purpose='xfrom';$('mtitle').textContent='موقع انطلاقك'}};
 const _chosen=chosen;chosen=p=>{if(purpose=='xfrom'||(ext&&purpose=='pickup')){xfrom=spot=p;purpose='dest';if($('order').dataset.step=='map'&&xto&&dest)confirmStep();else setStep('home')}else _chosen(p)};
@@ -667,7 +667,8 @@ function govList(){xclear();xgov=xd=null;$('order').classList.remove('picked');
  $('s-city').innerHTML=`<div class="xh"><b>اختر المحافظة</b></div><div class="chips">${iq.map((g,i)=>`<button data-gov="${i}">${g.n}</button>`).join('')}</div>`;
  map.fitBounds([[29.2,39],[37.3,48.6]])}
 function fit(rings){const h=$('s-city').offsetHeight;map.invalidateSize();map.fitBounds(rings.flat(),{paddingTopLeft:[20,80],paddingBottomRight:[20,h+20]})}
-function shape(d,c,on){return L.polygon(d.p,{color:c,weight:on?4:2.5,fillColor:c,fillOpacity:on?.14:.3})}
+let xr=null;
+function shape(d,c,on){if(!xr&&L.canvas)xr=L.canvas({padding:.5});return L.polygon(d.p,{renderer:xr||undefined,smoothFactor:2,color:c,weight:on?4:2.5,fillColor:c,fillOpacity:on?.14:.3})}
 function pickGov(i){xclear();xgov=i;xd=null;$('order').classList.remove('picked');const g=iq[i];
  $('s-city').innerHTML=`<div class="xh"><b>اختر القضاء</b><button data-govs="1">محافظة ${g.n} ✎</button></div><div class="chips">${g.d.map((d,k)=>`<button data-dist="${k}" style="border:2px solid ${COL[k%10]}!important">${d.n}</button>`).join('')}</div>`;
  xl=L.layerGroup().addTo(map);g.d.forEach((d,k)=>shape(d,COL[k%10]).on('click',()=>pickDist(i,d)).addTo(xl));fit(g.d.flatMap(d=>d.p))}
