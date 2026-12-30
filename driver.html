@@ -566,6 +566,8 @@ function drawSide(rt){
  put('settings',`<p class="sec">التنبيهات</p><div class="box">${row('data-notify="1"',IC.bell,'الإشعارات','#e6f6f4',window.Notification&&Notification.permission=='granted'?'مفعّلة':'اضغط للتفعيل')}</div><p class="sec">عن مرحال</p><div class="box">${row('href="privacy.html"',IC.shield,'سياسة الخصوصية','#f3efff','','a')}</div><p class="sec">الحساب</p><div class="box">${row('data-tab="me"',IC.user,'معلوماتي','#eef0f6')}${del}</div><button class="leave" id="leave">تسجيل الخروج</button>`);
 }
 async function group(){const g=await db.rpc('driver_messages');msgAt=Date.now();if(!g.error){msgs=g.data||[];drawGroup()}}
+/* the drivers' channel rings the captain app when the admin posts (the web app gets push instead) */
+setInterval(async()=>{if(!window.Android||!Android.ring||!me||!db)return;await group();const n=msgs[0];if(!n)return;const last=load('merhal_grp');if(last&&n.created_at>last)Android.ring('📢 '+n.title,n.body);if(n.created_at!==last)save('merhal_grp',n.created_at)},60000);
 const pace=()=>document.hidden?(online||busyRide?10000:0):online||busyRide?4000:20000;
 async function refresh(){
  if(!me||busy)return;busy=true;
