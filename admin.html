@@ -71,7 +71,7 @@ body:has(section[data-page=home]:not([hidden]) #work:not([hidden]) #chip) header
 <div class="card" id="alogin" hidden><h2>دخول الإدارة</h2><p>اكتب رقم هاتفك المسجل بالإدارة</p><input id="aphone" type="tel" dir="ltr" placeholder="07XXXXXXXXX"><button class="go" id="alog">دخول برمز واتساب</button></div>
 <div id="panel" hidden><div class="tabs"><button data-atab="home" class="on">الرئيسية</button><button data-atab="support" class="">الدعم</button><button data-atab="rides" class="">الرحلات</button><button data-atab="drivers" class="">السواق</button><button data-atab="apps" class="">الطلبات</button><button data-atab="msgs" class="">الإشعارات</button><button data-atab="places" class="">الأماكن</button><button data-atab="settings" class="">الإعدادات</button><button data-atab="staff" class="">الموظفين</button></div>
 <section data-a="home"><div id="stats"></div></section>
-<section data-a="support" hidden><div class="card"><h2>الزبائن والمحافظ</h2><input id="qrider" placeholder="🔍 رقم الهاتف أو الاسم"><small>تأكد المبلغ واصل بالماستر قبل الشحن</small></div><div id="riders"></div></section>
+<section data-a="support" hidden><div class="card"><h2>💬 مشاكل الدعم</h2><div id="scases"></div></div><div class="card" id="sbox" hidden><h2 id="swho"></h2><div id="sthread"></div><input id="sreply" maxlength="1000" placeholder="اكتب ردك..."><div class="row"><button type="button" class="go" id="ssend">إرسال الرد</button><button type="button" id="sdone">انحلت ✓</button></div></div><div class="card"><h2>الزبائن والمحافظ</h2><input id="qrider" placeholder="🔍 رقم الهاتف أو الاسم"><small>تأكد المبلغ واصل بالماستر قبل الشحن</small></div><div id="riders"></div></section>
 <section data-a="rides" hidden><div class="card"><h2>الرحلات</h2><input id="qride" placeholder="🔍 رقم الرحلة أو رقم الهاتف"></div><div id="rides"></div></section>
 <section data-a="drivers" hidden><div class="card"><input id="qdriver" placeholder="🔍 اسم السائق أو رقمه"></div><div id="drivers"></div></section>
 <section data-a="apps" hidden><div id="apps"></div></section>
@@ -337,7 +337,21 @@ async function home(){
  const tile=(t,v)=>`<div class="card"><small>${t}</small><b>${v}</b></div>`;
  put('stats',`<div class="tiles">${tile('رحلات اليوم',s.today_rides)}${tile('المكتملة اليوم',s.today_done)}${tile('عمولة اليوم',money(s.today_commission))}${tile('مجموع العمولة',money(s.total_commission))}${tile('بانتظار سائق',s.waiting)}${tile('رحلات جارية',s.running)}${tile('السواق الفعالين',s.drivers)}${tile('الزبائن',s.riders)}${tile('طلبات سواق جديدة',s.applications)}${tile('أرصدة محافظ الزبائن',money(s.wallets))}</div>`);
 }
+let sopen=null,queue=[];
+const who=c=>(c.app=='driver'?'كابتن':'زبون')+' '+(c.name||'')+' '+c.phone;
+async function cases(){
+ queue=must(await db.rpc('support_queue'));
+ const n=queue.filter(c=>c.needs_human).length;document.querySelector('[data-atab="support"]').textContent=n?'الدعم ('+n+')':'الدعم';
+ put('scases',queue.length?queue.map((c,i)=>`<div class="line"><span>${c.needs_human?'🔴 ':'🟢 '}<b>${esc(who(c))}</b><br><small>${esc(c.needs_human?c.reason||'يحتاج رد':'المساعد الآلي تكفل')} - ${when(c.updated_at)}</small></span><button data-case="${i}" style="width:auto">فتح</button></div>`).join(''):'<p>ماكو محادثات بعد</p>');
+ if(sopen)await thread();
+}
+async function thread(){
+ const t=must(await db.rpc('support_thread',{p_user:sopen.user_id,p_app:sopen.app}));
+ $('sbox').hidden=false;$('swho').textContent=who(sopen);
+ put('sthread',t.map(m=>`<p><small>${m.role=='user'?'المستخدم':m.role=='ai'?'المساعد الآلي':'أنت / الإدارة'} - ${when(m.created_at)}</small><br>${esc(m.body)}</p>`).join(''));
+}
 async function support(){
+ await cases();
  const list=must(await db.rpc('admin_riders',{p_q:$('qrider').value.trim()}));
  put('riders',list.length?list.map(x=>`<div class="card"><b>${esc(x.name||'زبون')}</b> <span dir="ltr">${esc(x.phone)}</span>${x.blocked?' - <b style="color:#c62828">موقوف</b>':''}<p>الرصيد: <b>${money(x.balance)}</b> - الرحلات: ${x.rides}</p><div class="row"><a class="call" href="https://wa.me/964${esc(x.phone.slice(1))}">💬 واتساب</a><a class="call" href="tel:${esc(x.phone)}">📞 اتصال</a></div><input type="number" id="w_${x.user_id}" placeholder="المبلغ (بالسالب للخصم)"><div class="row"><button class="go" data-wallet="${x.user_id}" data-phone="${esc(x.phone)}">شحن المحفظة</button><button data-block="${x.user_id}" data-to="${x.blocked?0:1}">${x.blocked?'رفع الإيقاف':'إيقاف'}</button></div><button data-bonus="${x.user_id}" data-src="w_${x.user_id}">🎁 إضافة كحافز</button></div>`).join(''):'<div class="card">ماكو زبائن.</div>');
 }
@@ -395,6 +409,9 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;const id=b.id,d=b.dataset;
  if(id=='alog'){const p=$('aphone').value.trim();if(!okPhone(p))return say('اكتب رقم صحيح');if(await verifyPhone(p))refresh();return}
  if(d.atab){atab=d.atab;document.querySelectorAll('[data-atab]').forEach(x=>x.className=x.dataset.atab==atab?'on':'');document.querySelectorAll('[data-a]').forEach(x=>x.hidden=x.dataset.a!=atab);refresh()}
+ if(d.case){sopen=queue[+d.case];$('sreply').value='';await thread();$('sbox').scrollIntoView({behavior:'smooth'});return}
+ if(id=='ssend'){const t=$('sreply').value.trim();if(!t||!sopen)return say('اكتب الرد');b.disabled=true;const {error}=await db.rpc('support_reply',{p_user:sopen.user_id,p_app:sopen.app,p_body:t});b.disabled=false;if(error)return say(error.message);$('sreply').value='';say('انرسل ✓');await cases();return}
+ if(id=='sdone'){if(!sopen)return;const c=sopen;sopen=null;$('sbox').hidden=true;await act('support_close',{p_user:c.user_id,p_app:c.app},'انسدت المشكلة ✓');return}
  if(id=='gtoggle'){const r=await db.from('settings').update({group_open:!gopen}).eq('id',1).select();done(r,gopen?'انسدت المجموعة':'انفتحت المجموعة');await fleet();return}
  if(id=='gsend'){const t=$('gmsg').value.trim();if(!t)return say('اكتب الرسالة');b.disabled=true;const {error}=await db.rpc('group_post',{p_body:t});b.disabled=false;if(error)return say(error.message);$('gmsg').value='';await fleet();return}
  if(d.gdel){if(!confirm('تحذف الرسالة؟'))return;await act('group_delete',{p_id:+d.gdel},'انحذفت');return}
