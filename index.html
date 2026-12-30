@@ -372,6 +372,13 @@ function loadGoogle(){return gp||(gp=new Promise((ok,no)=>{
  window.gReady=ok;const sc=document.createElement('script');sc.onerror=no;
  sc.src=`https://maps.googleapis.com/maps/api/js?key=${GK}&language=ar&region=IQ&loading=async&callback=gReady`;
  document.head.append(sc);setTimeout(no,8000)}))}
+/* draw the line along the streets; it stays straight if the route service does not answer */
+const routes={};
+function road(a,b){const k=[a,b].join();return routes[k]||(routes[k]=(async()=>{
+ const get=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),7000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(t)}};
+ try{const j=await get(`https://api.tomtom.com/routing/1/calculateRoute/${a[0]},${a[1]}:${b[0]},${b[1]}/json?key=${TT}&travelMode=car`);return [a,...j.routes[0].legs.flatMap(l=>l.points.map(p=>[p.latitude,p.longitude])),b]}catch(e){}
+ try{const j=await get(`https://router.project-osrm.org/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`);return [a,...j.routes[0].geometry.coordinates.map(p=>[p[1],p[0]]),b]}catch(e){}
+ delete routes[k];return null})())}
 function mapLayer(m){
  if(m.attributionControl&&m.attributionControl.setPrefix)m.attributionControl.setPrefix(false);
  if(gdead)return baseLayer(m);
@@ -526,7 +533,7 @@ function confirmStep(){
  if(!map)return;if(layer)layer.remove();layer=L.layerGroup().addTo(map);
  const mk=(p,color,label,what)=>L.circleMarker([p.lat,p.lng],{radius:10,color:'#fff',weight:3,fillColor:color,fillOpacity:1}).bindTooltip(label+' ✎',{className:'pin-'+what,permanent:true,direction:'top',interactive:true}).on('click',()=>toMap(what)).addTo(layer);
  mk(spot,'#1a73e8','الانطلاق','pickup');
- if(dest&&!open){mk(dest,'#e53935','الوصول','dest');const pts=[[spot.lat,spot.lng],[dest.lat,dest.lng]];L.polyline(pts,{color:'#173B75',weight:5}).addTo(layer);map.fitBounds(pts,{maxZoom:16,paddingTopLeft:[50,90],paddingBottomRight:[50,Math.round(innerHeight*.55)]})}
+ if(dest&&!open){mk(dest,'#e53935','الوصول','dest');const pts=[[spot.lat,spot.lng],[dest.lat,dest.lng]];const line=L.polyline(pts,{color:'#173B75',weight:5,lineJoin:'round'}).addTo(layer),fit=p=>map.fitBounds(p,{maxZoom:16,paddingTopLeft:[50,90],paddingBottomRight:[50,Math.round(innerHeight*.55)]}),mine=layer;fit(pts);road(pts[0],pts[1]).then(p=>{if(p&&layer===mine&&$('order').dataset.step=='confirm'){line.setLatLngs(p);fit(p)}})}
  else map.setView([spot.lat-.002,spot.lng],16);
 }
 function setRound(v){rnd=v;document.querySelectorAll('[data-round]').forEach(x=>x.className=(x.dataset.round=='1')==v?'on':'');drawTypes()}
