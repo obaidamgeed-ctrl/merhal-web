@@ -360,10 +360,11 @@ function loadGoogle(){return gp||(gp=new Promise((ok,no)=>{
 /* draw the line along the streets; it stays straight if the route service does not answer */
 const routes={};
 function road(a,b){const k=[a,b].join();return routes[k]||(routes[k]=(async()=>{
- const get=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),7000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(t)}};
- try{const j=await get(`https://api.tomtom.com/routing/1/calculateRoute/${a[0]},${a[1]}:${b[0]},${b[1]}/json?key=${TT}&travelMode=car`);return [a,...j.routes[0].legs.flatMap(l=>l.points.map(p=>[p.latitude,p.longitude])),b]}catch(e){}
- try{const j=await get(`https://router.project-osrm.org/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`);return [a,...j.routes[0].geometry.coordinates.map(p=>[p[1],p[0]]),b]}catch(e){}
- delete routes[k];return null})())}
+ const why=[],get=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),7000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}};
+ try{const j=await get(`https://api.tomtom.com/routing/1/calculateRoute/${a[0]},${a[1]}:${b[0]},${b[1]}/json?key=${TT}&travelMode=car`);return [a,...j.routes[0].legs.flatMap(l=>l.points.map(p=>[p.latitude,p.longitude])),b]}catch(e){why.push('T '+e.message)}
+ for(const [n,host] of [['O','https://router.project-osrm.org'],['F','https://routing.openstreetmap.de/routed-car']])
+  try{const j=await get(`${host}/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`);return [a,...j.routes[0].geometry.coordinates.map(p=>[p[1],p[0]]),b]}catch(e){why.push(n+' '+e.message)}
+ delete routes[k];say('ما انرسم الطريق: '+why.join(' | '));return null})())}
 function mapLayer(m){
  if(m.attributionControl&&m.attributionControl.setPrefix)m.attributionControl.setPrefix(false);
  if(gdead)return baseLayer(m);
