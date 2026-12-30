@@ -342,13 +342,13 @@ const who=c=>(c.app=='driver'?'كابتن':'زبون')+' '+(c.name||'')+' '+c.ph
 async function cases(){
  queue=must(await db.rpc('support_queue'));
  const n=queue.filter(c=>c.needs_human).length;document.querySelector('[data-atab="support"]').textContent=n?'الدعم ('+n+')':'الدعم';
- put('scases',queue.length?queue.map((c,i)=>`<div class="line"><span>${c.needs_human?'🔴 ':'🟢 '}<b>${esc(who(c))}</b><br><small>${esc(c.needs_human?c.reason||'يحتاج رد':'المساعد الآلي تكفل')} - ${when(c.updated_at)}</small></span><button data-case="${i}" style="width:auto">فتح</button></div>`).join(''):'<p>ماكو محادثات بعد</p>');
+ put('scases',queue.length?queue.map((c,i)=>`<div class="line"><span>${c.needs_human?'🔴 ':'🟢 '}<b>${esc(who(c))}</b><br><small>${esc(c.needs_human?c.reason||'يحتاج رد':'انحلت')} - ${when(c.updated_at)}</small></span><button data-case="${i}" style="width:auto">فتح</button></div>`).join(''):'<p>ماكو محادثات بعد</p>');
  if(sopen)await thread();
 }
 async function thread(){
  const t=must(await db.rpc('support_thread',{p_user:sopen.user_id,p_app:sopen.app}));
  $('sbox').hidden=false;$('swho').textContent=who(sopen);
- put('sthread',t.map(m=>`<p><small>${m.role=='user'?'المستخدم':m.role=='ai'?'المساعد الآلي':'أنت / الإدارة'} - ${when(m.created_at)}</small><br>${esc(m.body)}</p>`).join(''));
+ put('sthread',t.map(m=>`<p><small>${m.role=='user'?'المستخدم':m.role=='ai'?'رد آلي':'أنت / الإدارة'} - ${when(m.created_at)}</small><br>${esc(m.body)}</p>`).join(''));
 }
 async function support(){
  await cases();

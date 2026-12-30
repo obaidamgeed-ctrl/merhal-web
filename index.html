@@ -741,16 +741,16 @@ html body #s-home.ex :is(#wherego,#quick,#openbtn,#dialcap){display:none!importa
 html body #s-city .xh button{width:auto;flex:0 0 auto;margin:0;padding:8px 14px;border-radius:14px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 html body #s-city .chips button{flex:1 1 29%;width:auto;margin:0;padding:11px 4px;border-radius:16px;font-weight:700;border-width:2px!important;border-style:solid!important;border-color:var(--c,#FF8A24)!important}
-</style><style>#msg{pointer-events:none}html body #openbtn{animation:none!important}</style><script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script><div id="sup" hidden><header><b>الدعم الفني<small>مساعد آلي، والمشاكل الصعبة تروح للإدارة</small></b><button type="button" id="supx">رجوع</button></header>
+</style><style>#msg{pointer-events:none}html body #openbtn{animation:none!important}</style><script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script><div id="sup" hidden><header><b>الدعم الفني<small>اكتب مشكلتك ونرد عليك</small></b><button type="button" id="supx">رجوع</button></header>
 <div id="suplist" aria-live="polite"></div>
-<div id="supacts"><button type="button" id="suphuman">أريد موظف</button><a id="supwa" target="_blank" rel="noopener">واتساب</a></div>
+<div id="supacts"><a id="supwa" target="_blank" rel="noopener">واتساب</a></div>
 <form id="supform"><input id="suptext" maxlength="800" placeholder="اكتب مشكلتك..." autocomplete="off"><button id="supsend">إرسال</button></form></div><script>(()=>{
 const APP='rider',box=document.getElementById('sup'),list=document.getElementById('suplist'),input=document.getElementById('suptext');
 let pending=null,sending=false,shown='';
 function draw(rows){
- const all=[{role:'ai',body:'هلا بيك 👋 آني مساعد مرحال الآلي. اكتبلي شنو المشكلة.'},...rows];
- if(pending)all.push({role:'user',body:pending},{role:'ai',body:'...'});
- const h=all.map(m=>`<div class="${m.role=='user'?'me':''}"><small>${m.role=='user'?'أنت':m.role=='staff'?'الإدارة':'المساعد الآلي'}</small>${esc(m.body)}</div>`).join('');
+ const all=[{role:'staff',body:'هلا بيك 👋 أهلاً بدعم مرحال. اكتب مشكلتك وراح نرد عليك بأقرب وقت.'},...rows];
+ if(pending)all.push({role:'user',body:pending});
+ const h=all.map(m=>`<div class="${m.role=='user'?'me':''}"><small>${m.role=='user'?'أنت':'الدعم'}</small>${esc(m.body)}</div>`).join('');
  if(h!==shown){shown=h;list.innerHTML=h;list.scrollTop=list.scrollHeight}
 }
 let rows=[];
@@ -773,7 +773,6 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.help||b.dataset.sup){e.stopImmediatePropagation();open()}
  else if(b.id=='supx')history.back();
- else if(b.id=='suphuman')send({human:true},'أريد أحچي ويا موظف');
 },true);
 document.getElementById('supform').addEventListener('submit',e=>{e.preventDefault();const t=input.value.trim();if(!t||sending)return;input.value='';send({text:t},t)});
 setInterval(()=>{if(!box.hidden&&!sending&&!document.hidden)pull()},5000);
