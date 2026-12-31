@@ -229,6 +229,18 @@ html body #vc button{width:96px;height:64px;margin:0;border:0;border-radius:32px
 html body #vc button#vcyes{background:#1e9e55}html body #vc button#vcno{background:#d93636}html body #vc button.on{background:#FF8A24}
 html body #vc button[hidden]{display:none}
 html body button.incall{display:block;width:100%;margin:8px 0;padding:13px;border:0;border-radius:14px;background:#1e9e55;color:#fff;font:inherit;font-weight:700}
+</style><style>
+#tt{position:fixed;inset:0;z-index:5000;background:#173B75;color:#fff;overflow-y:auto;padding:14px}
+#tt[hidden]{display:none}
+#tt header{display:flex;align-items:center;gap:12px;margin-bottom:18px}#tt header b{font-size:1.2rem}
+html body #tt header button{width:44px;height:44px;margin:0;padding:0;border-radius:50%;border:1px solid #FF8A24;background:transparent;color:#fff;font-size:1.2rem}
+.ttc{border:1px solid #ffffff38;border-radius:20px;padding:16px;margin-bottom:14px}
+.ttr{display:flex;align-items:center;gap:14px}.ttr i{flex:none;width:54px;height:54px;border-radius:16px;background:#ffffff1a;display:grid;place-items:center;font-style:normal;font-size:1.6rem}
+.ttr div{flex:1}.ttr b{display:block;font-size:1.05rem}.ttr small{display:block;color:#fff!important;opacity:.8}
+html body #tt button.sw{flex:none;width:62px;height:34px;margin:0;padding:3px;border:0;border-radius:20px;background:#ffffff40;display:flex;justify-content:flex-start;box-shadow:none}
+html body #tt button.sw.on{background:#FF8A24;justify-content:flex-end}
+.sw span{width:28px;height:28px;border-radius:50%;background:#fff;display:block}
+html body #tt button.act{width:100%;margin:14px 0 0;padding:14px;border:0;border-radius:30px;background:#FF8A24;color:#fff;font:inherit;font-weight:700}
 </style></head><body><div id="msg" role="alert" hidden></div><style>#splash{display:block;padding:0;overflow:hidden;background:radial-gradient(circle at 50% 40%,#24509A 0,#173B75 45%,#0B1F47 100%);color:#fff}
 #splash .skip{position:absolute;top:calc(16px + env(safe-area-inset-top));left:16px;z-index:3;width:auto;margin:0;padding:9px 20px;border-radius:30px;border:1.5px solid #ffffff40;background:#ffffff1a;color:#fff;font:inherit;font-size:14px;font-weight:700;box-shadow:none}
 #splash .start{position:absolute;left:24px;right:24px;width:auto;bottom:calc(28px + env(safe-area-inset-bottom));z-index:3;margin:0;padding:17px;border:0;border-radius:32px;background:#FF8A24;color:#fff;font:inherit;font-size:19px;font-weight:700;box-shadow:0 12px 30px #FF8A2455;animation:up 1.2s 5s cubic-bezier(.22,1,.36,1) both}
@@ -633,7 +645,7 @@ async function refresh(){
    put('ledger',`<h2 class="sec">آخر المعاملات</h2>`+(lg.data.map(x=>{const after=bal;bal-=x.amount;const d=new Date(x.created_at),k=d.toLocaleDateString('en-CA'),h=k!=day?`<p class="day">${day=k}</p>`:'';return h+`<div class="tx"><i class="${x.amount<0?'out':'in'}">${x.amount<0?'↑':'↓'}</i><div><b>${esc(x.reason)}${x.ride_id?' #'+x.ride_id:''}</b><small>${d.toLocaleTimeString('ar-IQ',{hour:'2-digit',minute:'2-digit'})}</small></div><strong class="${x.amount<0?'out':'in'}">${amt(x.amount,1)}</strong><p><span>كان ${amt(bal)}</span><span>←</span><span>صار <b>${amt(after)}</b></span></p></div>`}).join('')||'<div class="card">ماكو حركات</div>'));
    const c=await db.from('rides').select('id,price,created_at,status,destination,is_round').eq('driver_id',me).eq('status','cancelled').gte('created_at',new Date(Date.now()-31*864e5).toISOString()).order('id',{ascending:false}).limit(50);if(!c.error)cancelled=c.data;
    drawTrips();drawSide(rt.data);
-   put('menu',`<p class="sec">العمل</p><div class="box">${row('data-tab="trips"',IC.trips,'رحلاتي','#e6f0ff','السابقة والملغية')}${row('data-tab="wallet"',IC.wallet,'محفظتي','#e7f7ee','الرصيد والمعاملات')}${row('data-tab="earn"',IC.chart,'الأرباح','#fff1e3','اليوم والأسبوع والشهر')}${row('data-tab="rating"',IC.star,'التقييم','#fff5da','معدلك وتقييم الزبائن')}</div><p class="sec">التواصل</p><div class="box">${row('data-tab="group"',IC.users,'مجموعة السواق','#e6f6f4','رسائل الإدارة')}${row('data-tab="help"',IC.help,'مركز المساعدة','#e6f6f4','الدعم والرحلات الأخيرة')}</div><p class="sec">حسابي</p><div class="box">${row('data-tab="settings"',IC.gear,'الإعدادات','#eef0f6','الإشعارات والخصوصية')}</div>`);
+   put('menu',`<p class="sec">العمل</p><div class="box">${row('data-types="1"',IC.trips,'نوع الرحلات','#e6f6f4','داخلي أو خارجي')}${row('data-tab="trips"',IC.trips,'رحلاتي','#e6f0ff','السابقة والملغية')}${row('data-tab="wallet"',IC.wallet,'محفظتي','#e7f7ee','الرصيد والمعاملات')}${row('data-tab="earn"',IC.chart,'الأرباح','#fff1e3','اليوم والأسبوع والشهر')}${row('data-tab="rating"',IC.star,'التقييم','#fff5da','معدلك وتقييم الزبائن')}</div><p class="sec">التواصل</p><div class="box">${row('data-tab="group"',IC.users,'مجموعة السواق','#e6f6f4','رسائل الإدارة')}${row('data-tab="help"',IC.help,'مركز المساعدة','#e6f6f4','الدعم والرحلات الأخيرة')}</div><p class="sec">حسابي</p><div class="box">${row('data-tab="settings"',IC.gear,'الإعدادات','#eef0f6','الإشعارات والخصوصية')}</div>`);
    fillPics();
   }
   if(Date.now()-msgAt>(tab=='group'?20000:600000))await group();
@@ -788,4 +800,20 @@ document.addEventListener('click',e=>{
  else if(b.id=='vcmute'&&cur&&cur.mic){const t=cur.mic.getAudioTracks()[0];t.enabled=!t.enabled;b.classList.toggle('on',!t.enabled);b.textContent=t.enabled?'كتم':'مكتوم'}
 });
 new MutationObserver(()=>{if(box.hidden){const m=E('vcmute');m.classList.remove('on');m.textContent='كتم'}}).observe(box,{attributes:true});
+})();</script><div id="tt" hidden><header><button type="button" id="ttx" aria-label="رجوع">→</button><b>نوع الرحلات</b></header><div id="ttbody"></div></div><script>(()=>{
+const box=document.getElementById('tt'),body=document.getElementById('ttbody');
+let st=null,saving=false;
+const card=(k,icon,title,sub,on)=>`<div class="ttc"><div class="ttr"><i>${icon}</i><div><b>${title}</b><small>${sub}</small></div>${on||k=='local'?`<button type="button" class="sw${on?' on':''}" role="switch" aria-checked="${on}" aria-label="${title}" data-tt="${k}"><span></span></button>`:''}</div>${!on&&k=='ext'?'<button type="button" class="act" data-tt="ext">تفعيل</button>':''}</div>`;
+function draw(){body.innerHTML=st?card('local','🏙️','نقل داخلي','رحلات داخل المدينة',st.local)+card('ext','🌐','نقل خارجي','رحلات خارج المدينة وبين المحافظات',st.ext):'<p>دا يتحمل...</p>'}
+async function load(){const r=await db.from('drivers').select().eq('id',me);const d=r.data&&r.data[0];if(d){st={local:d.do_local!==false,ext:!!d.do_ext};draw()}else say('ما تحمّلت الإعدادات، تأكد من النت')}
+addEventListener('popstate',e=>{if(!box.hidden){e.stopImmediatePropagation();box.hidden=true}},true);
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.types){e.stopImmediatePropagation();st=null;draw();box.hidden=false;history.pushState({tt:1},'');load()}
+ else if(b.id=='ttx')history.back();
+ else if(b.dataset.tt&&st&&!saving){
+  const n={...st,[b.dataset.tt]:!st[b.dataset.tt]};saving=true;
+  const {error}=await db.rpc('set_trip_types',{p_local:n.local,p_ext:n.ext});saving=false;
+  if(error)return say(error.message);st=n;draw()}
+},true);
 })();</script></body></html>
