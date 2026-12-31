@@ -158,7 +158,7 @@ async function sendChat(body){const {error}=await db.from('ride_messages').inser
 addEventListener('click',e=>{if(e.target.closest('[data-chat]'))openChat();else if(e.target.closest('#chatx'))history.back();else{const q=e.target.closest('[data-say]');if(q)sendChat(q.dataset.say)}});
 addEventListener('popstate',e=>{if(chatOpen()){e.stopImmediatePropagation();closeChat()}});
 setInterval(()=>{chatTick++;if(chatRide&&!document.hidden&&(chatOpen()||chatTick%2==0))pull()},3000);
-const chatBtn=who=>`<button type="button" class="chatbtn" data-chat>💬 مراسلة ${who}</button>`;
+const chatBtn=who=>`<button type="button" class="incall" data-incall="1">📞 اتصال مجاني داخل التطبيق</button><button type="button" class="chatbtn" data-chat>💬 مراسلة ${who}</button>`;
 const tel=p=>`<a class="call" href="tel:${esc(String(p||'').replace(/[^0-9+]/g,''))}">📞 اتصال ${esc(p)}</a>`;
 const okPhone=p=>/^(\+964|0)7\d{9}$/.test(p);
 async function leave(b,key){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='اضغط مرة ثانية للخروج';setTimeout(()=>{delete b.dataset.sure;b.textContent='تسجيل الخروج'},4000);return}

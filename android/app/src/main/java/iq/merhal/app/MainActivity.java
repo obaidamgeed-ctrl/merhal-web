@@ -17,6 +17,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> files;
     private GeolocationPermissions.Callback geo;
     private String geoOrigin;
+    private PermissionRequest mic;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -45,6 +46,17 @@ public class MainActivity extends Activity {
                 if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) cb.invoke(origin, true, false);
                 else { geo = cb; geoOrigin = origin; ask(); }
             }
+            /* in-app voice call: only our own page may use the microphone */
+            @Override public void onPermissionRequest(PermissionRequest req) {
+                runOnUiThread(() -> {
+                    boolean audio = false;
+                    for (String x : req.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(x)) audio = true;
+                    if (!audio || !HOST.equals(req.getOrigin().getHost())) { req.deny(); return; }
+                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+                        req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                    else { mic = req; requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 2); }
+                });
+            }
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (files != null) files.onReceiveValue(null);
                 files = cb;
@@ -68,6 +80,11 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+        if (code == 2 && mic != null) {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) mic.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            else mic.deny();
+            mic = null;
+        }
         if (geo != null) {
             geo.invoke(geoOrigin, checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED, false);
             geo = null;
