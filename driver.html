@@ -66,6 +66,7 @@ body:has(section[data-page=home]:not([hidden]) #work:not([hidden]) #chip) header
 #chip{position:fixed;top:8px;right:max(8px,calc(50% - 207px));z-index:1100;background:#fff;color:#173B75;padding:8px 14px;border-radius:16px;box-shadow:0 4px 14px #0003;text-align:center}
 #sheet{position:fixed;bottom:72px;left:0;right:0;max-width:430px;margin:auto;z-index:1100;max-height:65vh;overflow:auto;padding:0 10px;pointer-events:none}
 #sheet>*{pointer-events:auto}#sheet .card{margin:8px 0}#online small{color:#fff;opacity:.9}#online:not(.go) small{color:#fff}#online{font-size:1.1rem;padding:14px;box-shadow:0 6px 20px #0004}
+html body button.cxl{border:1.5px solid #ff6b6b!important;background:transparent!important;color:#fff!important;margin-top:10px}
 .go{background:#FF8A24;box-shadow:none}nav{background:#fff;bottom:0;left:0;right:0;border-radius:0;box-shadow:0 -1px 8px #0002;max-width:430px}
 nav button{color:#8894ad;opacity:1}nav button.on{background:none;color:#FF8A24}.pic{width:96px;height:96px;border-radius:50%;margin:8px auto;background:#e4eaf5 center/cover no-repeat;display:grid;place-items:center;border:3px solid #FF8A24}.pic:not(.has)::after{content:'👤';font-size:44px}.box{background:#fff;border:1px solid #e8ecf3;border-radius:20px;margin:8px 12px 14px;padding:4px 12px;text-align:right}
 .box .mi{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:12px 0;background:none;border:0;border-radius:0;box-shadow:none;color:#10182b;text-align:right;text-decoration:none}.box .mi+.mi,.box .tr+.tr{border-top:1px solid #eef0f5}
@@ -638,7 +639,11 @@ async function refresh(){
   const list=current.length?current:waiting;mark(list);
   const ids=waiting.map(r=>r.id);if(ids.some(i=>i>(window.lastNew||0))){window.lastNew=Math.max(...ids);beep();if(window.Android&&document.hidden)Android.ring('طلب جديد 🚕','افتح التطبيق حتى تقبل الطلب')}
   put('list',list.map(card).join(''));fillPics();
-  busyRide=!!current.length;chatFor(current[0]?current[0].id:0,current[0]?'الراكب '+(current[0].rider_name||''):'');
+  busyRide=!!current.length;
+   // tell the captain when the rider cancels a ride he had accepted
+   const had=window.curRide;window.curRide=current[0]?current[0].id:0;
+   if(had&&!current.some(r=>r.id==had))db.from('rides').select('status').eq('id',had).then(x=>{if(x.data&&x.data[0]&&x.data[0].status=='cancelled'){say('❌ انلغت الرحلة #'+had);beep();if(window.Android)Android.ring('❌ انلغت الرحلة','الرحلة #'+had+' انلغت')}});
+   chatFor(current[0]?current[0].id:0,current[0]?'الراكب '+(current[0].rider_name||''):'');
   const done=past,day=x=>new Date(x).toDateString(),now=new Date();
   const sum=a=>a.reduce((s,r)=>s+r.price,0),todays=done.filter(r=>day(r.created_at)==now.toDateString());
   $('count').textContent=todays.length;$('today').textContent=money(sum(todays));
