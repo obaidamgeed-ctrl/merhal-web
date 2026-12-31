@@ -336,7 +336,12 @@ async function verifyPhone(p){
  if(isVerified(p))return true;
  const phone=intl(p);let type='phone_change';
  const send=async()=>{
-  if(type=='phone_change'){const r=await db.auth.updateUser({phone});if(!r.error)return null;if(!/exists|already/i.test(r.error.code+r.error.message))return r.error;type='sms'}
+  if(type=='phone_change'){let r=await db.auth.updateUser({phone});
+    // the temporary session can be lost (cleared storage, the other app signing out): start a new one and retry
+    if(r.error&&/session|user_not_found|jwt/i.test([r.error.name,r.error.code,r.error.message].join(' '))){
+     await db.auth.signOut({scope:'local'}).catch(()=>{});const n=await db.auth.signInAnonymously();if(n.error)return n.error;
+     authUser=n.data.user;me=authUser.id;r=await db.auth.updateUser({phone})}
+    if(!r.error)return null;if(!/exists|already/i.test(r.error.code+r.error.message))return r.error;type='sms'}
   return (await db.auth.signInWithOtp({phone})).error};
  const err=await send();if(err){say(otpError(err));return false}
  return new Promise(done=>{
