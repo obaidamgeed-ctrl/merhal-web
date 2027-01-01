@@ -479,7 +479,8 @@ function drawCtl(){const off=ui.off||{};
  <div class="card"><h2>🤝 ادعُ صديقك</h2><label>مكافأة الداعي بالدينار (0 = مطفية)<input type="number" id="u_ref" min="0" step="250" value="${+ui.ref||0}"></label></div>
  <button type="button" class="go" id="uisave">حفظ التغييرات</button>
  <div class="card"><h2>🎟️ أكواد الخصم</h2><small>الخصم على حساب التطبيق: ينضاف لرصيد الكابتن من تخلص الرحلة</small><input id="pc_code" maxlength="20" placeholder="الكود، مثلاً MERHAL"><input id="pc_amount" type="number" min="250" step="250" placeholder="مبلغ الخصم بالدينار"><input id="pc_max" type="number" min="1" placeholder="كم مرة ينستعمل (كلهم)"><input id="pc_days" type="number" min="0" placeholder="كم يوم يبقى (0 = بلا انتهاء)"><button type="button" class="go" id="pcadd">أضف الكود</button><div id="pclist"></div></div>
- <div class="card"><h2>🕒 الحجوزات القادمة</h2><div id="bklist"></div></div>`);
+ <div class="card"><h2>🕒 الحجوزات القادمة</h2><div id="bklist"></div></div>
+ <div class="card"><h2>💾 نسخة احتياطية</h2><small>تنزل كل البيانات بملف على تلفونك (بدون صور المستمسكات). الملف بيه أرقام الناس، لا تدزه لأحد.</small><button type="button" class="go" id="bkdl">نزّل النسخة هسه</button></div>`);
  extras().catch(()=>{});
 }
 async function extras(){
@@ -528,6 +529,7 @@ document.addEventListener('click',async e=>{
  if(d.toMsg){mto=d.toMsg;document.querySelectorAll('[data-to-msg]').forEach(x=>x.className=x.dataset.toMsg==mto?'go':'')}
  if(id=='msend'){const t=$('mtitle').value.trim(),m=$('mbody').value.trim();if(!t||!m)return say('اكتب العنوان والنص');if(!confirm('إرسال الإشعار إلى '+toName[mto]+'؟'))return;b.disabled=true;if(await act('admin_broadcast',{p_to:mto,p_title:t,p_body:m},'انرسل ✓')){$('mtitle').value='';$('mbody').value='';setTimeout(refresh,4000)}b.disabled=false}
  if(id=='uisave'){await saveCtl(b);return}
+ if(id=='bkdl'){const r=await db.rpc('admin_backup');if(r.error)return say(r.error.message);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(r.data)],{type:'application/json'}));a.download='merhal-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);say('نزلت النسخة بالتنزيلات ✓');return}
  if(id=='pcadd'){const c=$('pc_code').value.trim(),a=Math.round(+$('pc_amount').value),m=Math.round(+$('pc_max').value),y=Math.round(+$('pc_days').value)||0;if(!c||!(a>0)||!(m>0))return say('اكتب الكود والمبلغ وعدد المرات');if(!confirm('كود '+c+' بخصم '+money(a)+' لـ '+m+' مرة؟'))return;const r=await db.rpc('promo_save',{p_code:c,p_amount:a,p_max:m,p_days:y});if(r.error)return say(r.error.message);say('انضاف ✓');$('pc_code').value='';await extras();return}
  if(d.pstop){await db.rpc('promo_stop',{p_code:d.pstop});await extras();return}
  if(d.fam){const r=await db.from('drivers').update({family:d.to=='1'}).eq('id',d.fam).select();done(r,'تم ✓');await refresh();return}
