@@ -4,6 +4,8 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -34,6 +36,7 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         if (BuildConfig.PAGE.equals("driver.html")) web.addJavascriptInterface(new Bridge(), "Android");
         web.addJavascriptInterface(new PushBridge(), "Push");
+        web.addJavascriptInterface(new CallAudio(), "CallAudio");
         com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken()
             .addOnCompleteListener(t -> { if (t.isSuccessful() && t.getResult() != null) fcm = t.getResult(); });
         web.setWebViewClient(new WebViewClient() {
@@ -113,6 +116,44 @@ public class MainActivity extends Activity {
     class PushBridge {
         @JavascriptInterface public String token() { return fcm; }
     }
+
+    /* in-app call: route the voice like a phone call, to the earpiece or the loudspeaker */
+    class CallAudio {
+        @JavascriptInterface public void route(boolean speaker) { runOnUiThread(() -> audio(true, speaker)); }
+        @JavascriptInterface public void stop() { runOnUiThread(() -> audio(false, false)); }
+    }
+
+    private boolean inCall;
+
+    private void audio(boolean on, boolean speaker) {
+        AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+        try {
+            if (!on) {
+                if (!inCall) return;
+                inCall = false;
+                if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice(); else am.setSpeakerphoneOn(false);
+                am.setMode(AudioManager.MODE_NORMAL);
+                setVolumeControlStream(AudioManager.USE_DEFAULT_STREAM_TYPE);
+                return;
+            }
+            inCall = true;
+            am.setMode(AudioManager.MODE_IN_COMMUNICATION);
+            setVolumeControlStream(AudioManager.STREAM_VOICE_CALL);
+            if (Build.VERSION.SDK_INT >= 31) {
+                AudioDeviceInfo want = null;
+                boolean headset = false;
+                for (AudioDeviceInfo d : am.getAvailableCommunicationDevices()) {
+                    int t = d.getType();
+                    if (t == AudioDeviceInfo.TYPE_WIRED_HEADSET || t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || t == AudioDeviceInfo.TYPE_USB_HEADSET || t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) headset = true;
+                    if (t == (speaker ? AudioDeviceInfo.TYPE_BUILTIN_SPEAKER : AudioDeviceInfo.TYPE_BUILTIN_EARPIECE)) want = d;
+                }
+                /* a connected headset wins over the earpiece */
+                if (!speaker && headset) am.clearCommunicationDevice(); else if (want != null) am.setCommunicationDevice(want);
+            } else am.setSpeakerphoneOn(speaker);
+        } catch (Exception e) { }
+    }
+
+    @Override protected void onDestroy() { audio(false, false); super.onDestroy(); }
 
     class Bridge {
         /* called by the captain page: keep sending my place while online or on a ride */

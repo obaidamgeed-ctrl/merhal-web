@@ -837,40 +837,47 @@ document.addEventListener('click',e=>{
 document.getElementById('supform').addEventListener('submit',e=>{e.preventDefault();const t=input.value.trim();if(!t||sending)return;input.value='';send({text:t},t)});
 setInterval(()=>{if(!box.hidden&&!sending&&!document.hidden)pull()},5000);
 })();</script><div id="vc" hidden><div class="av">📞</div><h2 id="vcwho"></h2><p id="vcst" aria-live="polite"></p>
-<div class="acts"><button type="button" id="vcmute">كتم</button><button type="button" id="vcyes">رد</button><button type="button" id="vcno">إنهاء</button></div><audio id="vcaudio" autoplay playsinline></audio></div><script>(()=>{
+<div class="acts"><button type="button" id="vcmute">كتم</button><button type="button" id="vcspk" aria-pressed="false" hidden>🔊 سبيكر</button><button type="button" id="vcyes">رد</button><button type="button" id="vcno">إنهاء</button></div><audio id="vcaudio" autoplay playsinline></audio></div><script>(()=>{
 const E=id=>document.getElementById(id),box=E('vc');
-let cur=null,seen=0,looking=false,tick=0;
-const show=(st,ringing)=>{box.hidden=false;E('vcwho').textContent=(APP=='driver'?'الزبون ':'الكابتن ')+(chatPeer||'');E('vcst').textContent=st;E('vcyes').hidden=!ringing;E('vcmute').hidden=ringing;E('vcno').textContent=ringing?'رفض':'إنهاء'};
+let cur=null,seen=0,looking=false,tick=0,spk=false;
+const route=()=>{if(window.CallAudio)CallAudio.route(spk)};
+const speaker=on=>{spk=on;const b=E('vcspk');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.textContent=on?'🔊 سبيكر':'🔈 سماعة'};
+speaker(false);
+const show=(st,ringing)=>{box.hidden=false;E('vcwho').textContent=(APP=='driver'?'الزبون ':'الكابتن ')+(chatPeer||'');E('vcst').textContent=st;E('vcyes').hidden=!ringing;E('vcmute').hidden=ringing;E('vcspk').hidden=ringing||!window.CallAudio;E('vcno').textContent=ringing?'رفض':'إنهاء'};
 let ac=null,ringer=0;
 function beeper(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=520;g.gain.value=.15;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.6)}catch(_){}if(navigator.vibrate)navigator.vibrate(400)}
 const ring=on=>{clearInterval(ringer);ringer=0;if(on){beeper();ringer=setInterval(beeper,1800)}};
 function finish(msg,tell){
  const c=cur;if(!c)return;cur=null;ring(false);clearInterval(c.poll);clearTimeout(c.limit);clearInterval(c.clock);
+ if(window.CallAudio)CallAudio.stop();speaker(false);
  if(c.mic)c.mic.getTracks().forEach(t=>t.stop());if(c.pc)c.pc.close();E('vcaudio').srcObject=null;
  if(tell&&c.id)db.rpc('call_end',{p_id:c.id}).then(()=>{},()=>{});
  box.hidden=true;if(msg)say(msg);
 }
 async function connect(c){
- c.mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+ c.mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
  if(c!==cur){c.mic.getTracks().forEach(t=>t.stop());throw 0}
+ route();
  const {data}=await db.rpc('call_ice');
  const pc=c.pc=new RTCPeerConnection({iceServers:data||[]});
  c.mic.getTracks().forEach(t=>pc.addTrack(t,c.mic));
  pc.ontrack=e=>{const a=E('vcaudio');a.srcObject=e.streams[0];a.play().catch(()=>{})};
  pc.onconnectionstatechange=()=>{if(c!==cur)return;
-  if(pc.connectionState=='connected'&&!c.clock){const t0=Date.now();clearTimeout(c.limit);const f=()=>{const s=Math.floor((Date.now()-t0)/1000);E('vcst').textContent='متصل '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};f();c.clock=setInterval(f,1000)}
+  if(pc.connectionState=='connected'&&!c.clock){route();const t0=Date.now();clearTimeout(c.limit);const f=()=>{const s=Math.floor((Date.now()-t0)/1000);E('vcst').textContent='متصل '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};f();c.clock=setInterval(f,1000)}
   if(pc.connectionState=='failed')finish('ما انربط الاتصال على هذي الشبكة، استخدم زر الاتصال العادي',true)};
  return pc;
 }
 // wait for the network addresses so one message carries everything
-const gathered=pc=>new Promise(ok=>{if(pc.iceGatheringState=='complete')return ok();const t=setTimeout(ok,3000);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState=='complete'){clearTimeout(t);ok()}})});
+const gathered=pc=>new Promise(ok=>{if(pc.iceGatheringState=='complete')return ok();let done=false,soon=0;const end=()=>{if(done)return;done=true;clearTimeout(t);clearTimeout(soon);ok()},t=setTimeout(end,2000);
+ pc.addEventListener('icecandidate',e=>{if(e.candidate&&/ typ (srflx|relay)/.test(e.candidate.candidate)&&!soon)soon=setTimeout(end,250)});
+ pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState=='complete')end()})});
 const micError=e=>e&&/NotAllowed|NotFound|NotReadable|Security/.test(e.name)?'اسمح للتطبيق يستخدم المايكروفون':'ما اشتغل الاتصال، جرب مرة ثانية';
 function watch(c){c.poll=setInterval(async()=>{
  const {data,error}=await db.rpc('call_get',{p_ride:c.ride});if(c!==cur||error)return;
  if(!data||data.id!=c.id||data.ended)return finish(c.clock?'انتهت المكالمة':'ما رد على الاتصال',false);
  if(data.mine&&data.answer&&!c.got){c.got=true;E('vcst').textContent='دا يربط...';c.pc.setRemoteDescription({type:'answer',sdp:data.answer}).catch(()=>finish('ما انربط الاتصال',true))}
  if(!data.mine&&data.answered&&!c.taken)finish('',false);
-},1500)}
+},900)}
 async function call(){
  if(cur||!chatRide)return;const c=cur={ride:chatRide};show('دا يتصل...',false);
  try{const pc=await connect(c);await pc.setLocalDescription(await pc.createOffer());await gathered(pc);if(c!==cur)return;
@@ -896,12 +903,13 @@ async function look(){
    if(document.hidden&&window.Android)Android.ring('📞 اتصال وارد','افتح التطبيق حتى ترد')}
  }finally{looking=false}
 }
-setInterval(()=>{if(cur&&cur.ride!=chatRide)finish('انتهت المكالمة',true);if(chatRide&&db&&(!document.hidden||++tick%2==0))look()},3000);
+setInterval(()=>{if(cur&&cur.ride!=chatRide)finish('انتهت المكالمة',true);if(chatRide&&db&&(!document.hidden||++tick%3==0))look()},1500);
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.incall)call();
  else if(b.id=='vcyes')answer();
  else if(b.id=='vcno')finish('',true);
+ else if(b.id=='vcspk'){speaker(!spk);route()}
  else if(b.id=='vcmute'&&cur&&cur.mic){const t=cur.mic.getAudioTracks()[0];t.enabled=!t.enabled;b.classList.toggle('on',!t.enabled);b.textContent=t.enabled?'كتم':'مكتوم'}
 });
 new MutationObserver(()=>{if(box.hidden){const m=E('vcmute');m.classList.remove('on');m.textContent='كتم'}}).observe(box,{attributes:true});
