@@ -11,6 +11,8 @@ import android.webkit.*;
 import java.util.ArrayList;
 
 public class MainActivity extends Activity {
+    static volatile boolean visible;
+    static volatile String fcm = "";
     static final String HOST = "obaidamgeed-ctrl.github.io";
     static final String BASE = "https://" + HOST + "/merhal-web/";
     private WebView web;
@@ -31,6 +33,9 @@ public class MainActivity extends Activity {
         s.setGeolocationEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         if (BuildConfig.PAGE.equals("driver.html")) web.addJavascriptInterface(new Bridge(), "Android");
+        web.addJavascriptInterface(new PushBridge(), "Push");
+        com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken()
+            .addOnCompleteListener(t -> { if (t.isSuccessful() && t.getResult() != null) fcm = t.getResult(); });
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
@@ -100,6 +105,14 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
+
+    @Override protected void onResume() { super.onResume(); visible = true; }
+    @Override protected void onPause() { visible = false; super.onPause(); }
+
+    /* the page registers this phone for notifications that arrive while the app is closed */
+    class PushBridge {
+        @JavascriptInterface public String token() { return fcm; }
+    }
 
     class Bridge {
         /* called by the captain page: keep sending my place while online or on a ride */

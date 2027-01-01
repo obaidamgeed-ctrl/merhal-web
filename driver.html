@@ -332,7 +332,7 @@ const chatBtn=who=>`<button type="button" class="incall" data-incall="1"><svg cl
 const tel=p=>`<a class="call" href="tel:${esc(String(p||'').replace(/[^0-9+]/g,''))}"><svg class="ic" viewBox="0 0 64 64" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:4.4;stroke-linecap:round;stroke-linejoin:round;width:22px;height:22px;vertical-align:middle;margin-inline-end:6px"><path d="M18 8l9 9-6 7q6 12 18 18l7-6 9 9-5 8q-3 3-8 1C24 47 15 38 8 20q-2-5 1-8z"/></svg>اتصال ${esc(p)}</a>`;
 const okPhone=p=>/^(\+964|0)7\d{9}$/.test(p);
 async function leave(b,key){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='اضغط مرة ثانية للخروج';setTimeout(()=>{delete b.dataset.sure;b.textContent='تسجيل الخروج'},4000);return}
- b.disabled=true;await db.auth.signOut({scope:'local'}).catch(()=>{});localStorage.removeItem(key);location.reload()}
+ b.disabled=true;if(window.Push&&Push.token())await db.rpc('delete_fcm',{p_token:Push.token()}).then(()=>{},()=>{});await db.auth.signOut({scope:'local'}).catch(()=>{});localStorage.removeItem(key);location.reload()}
 /* live check under the phone box */
 function phoneHint(){const el=$('phone'),h=$('phint');if(!h)return;const v=el.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+]/g,'').replace(/^\+964/,'0');if(v!==el.value)el.value=v;
  const n=v.length,ok=okPhone(v),bad=(n>1&&!v.startsWith('07'))||n>11,left=11-n;h.className='ph'+(ok?' ok':bad?' bad':'');el.classList.toggle('ok',ok);
@@ -465,9 +465,11 @@ async function subscribe(){
  const {error}=await db.rpc('save_push',{p_app:APP,p_sub:sub.toJSON()});if(error)throw error;
 }
 const canPush=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+function regPush(){const t=window.Push&&Push.token();if(t&&db&&me&&window.pushSaved!==t+me)db.rpc('save_fcm',{p_app:APP,p_token:t}).then(r=>{if(!r.error)window.pushSaved=t+me},()=>{})}
 function bell(){
  if(canPush()&&Notification.permission=='granted')subscribe().catch(()=>{});
  if($('bell'))return;
+ if(window.Push){regPush();setInterval(regPush,10000)}
  const b=document.createElement('button');b.id='bell';b.innerHTML="<svg class=\"ic\" viewBox=\"0 0 64 64\" aria-hidden=\"true\" style=\"fill:none;stroke:currentColor;stroke-width:4.4;stroke-linecap:round;stroke-linejoin:round;width:22px;height:22px;vertical-align:middle;margin-inline-end:6px\"><path d=\"M14 43h36l-5-7V25a13 13 0 0 0-26 0v11z\"/><path d=\"M26 50q2 7 6 7t6-7\"/><path d=\"M32 7v4\"/></svg>فعّل الإشعارات";b.setAttribute('aria-label','الإشعارات');
  b.onclick=openInbox;document.body.appendChild(b);checkInbox();setInterval(checkInbox,60000);
  /* ask on the first tap, so nobody has to find a button */
@@ -616,7 +618,7 @@ function drawSide(rt){
  const chat=cfg.support_phone?row(`href="https://wa.me/${wa()}" target="_blank" rel="noopener"`,IC.chat,'محادثة مباشرة مع الدعم','#e6f6f4','','a'):'';
  put('help',`<p class="sec">الدعم</p><div class="box">${row('data-sup="1"',IC.chat,'الدعم الفني','#e6f6f4','راسل الإدارة')}${chat}${row('data-tab="group"',IC.inbox,'الرسائل الواردة','#e6f6f4')}</div><p class="sec">الرحلات الأخيرة</p>${past.length?`<div class="box">${past.slice(0,3).map(tripRow).join('')}</div>`:'<div class="box"><p>ماكو رحلات بعد</p></div>'}<div class="box">${row('data-tab="trips"',IC.trips,'كل رحلاتي السابقة','#eef0f6')}</div>`);
  const del=row('data-delacc="1"',IC.trash,'<em class="red">حذف حسابي</em>','#fde8e8','حذف نهائي');
- put('settings',`<p class="sec">التنبيهات</p><div class="box">${row('data-notify="1"',IC.bell,'الإشعارات','#e6f6f4',window.Notification&&Notification.permission=='granted'?'مفعّلة':'اضغط للتفعيل')}</div><p class="sec">عن مرحال</p><div class="box">${row('href="privacy.html"',IC.shield,'سياسة الخصوصية','#f3efff','','a')}</div><p class="sec">الحساب</p><div class="box">${row('data-tab="me"',IC.user,'معلوماتي','#eef0f6')}${del}</div><button class="leave" id="leave">تسجيل الخروج</button>`);
+ put('settings',`<p class="sec">التنبيهات</p><div class="box">${row('data-notify="1"',IC.bell,'الإشعارات','#e6f6f4',window.Push||window.Notification&&Notification.permission=='granted'?'مفعّلة':'اضغط للتفعيل')}</div><p class="sec">عن مرحال</p><div class="box">${row('href="privacy.html"',IC.shield,'سياسة الخصوصية','#f3efff','','a')}</div><p class="sec">الحساب</p><div class="box">${row('data-tab="me"',IC.user,'معلوماتي','#eef0f6')}${del}</div><button class="leave" id="leave">تسجيل الخروج</button>`);
 }
 async function group(){const [g,o]=await Promise.all([db.rpc('group_feed'),db.from('settings').select('group_open').eq('id',1)]);msgAt=Date.now();if(o.data&&o.data[0])gopen=!!o.data[0].group_open;if(!g.error){msgs=g.data||[];drawGroup()}}
 /* the drivers' channel rings the captain app when the admin posts (the web app gets push instead) */

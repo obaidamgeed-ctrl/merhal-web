@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "189870583955",
+    "project_id": "merhal-taxi",
+    "storage_bucket": "merhal-taxi.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:189870583955:android:4484f24fd3722b51b55d66",
+        "android_client_info": {
+          "package_name": "iq.merhal.captain"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD_WLSpw6qOd4ChveBKcc-11r-vxbm3ueA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:189870583955:android:45945cc061765713b55d66",
+        "android_client_info": {
+          "package_name": "iq.merhal.rider"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD_WLSpw6qOd4ChveBKcc-11r-vxbm3ueA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
