@@ -430,7 +430,7 @@ async function rides(){
 async function drivers(){
  const q=$('qdriver').value.trim();
  const list=must(await db.from('drivers').select().order('name')).filter(x=>!q||(x.name+' '+x.phone).includes(q));
- put('drivers',`<div class="card"><h2>السواق (${list.length})</h2></div>`+list.map(x=>`<div class="card"><b>${esc(x.name)}</b> <span dir="ltr">${esc(x.phone)}</span><p>${esc(vname(x.vehicle))} - الرصيد: <b>${money(x.balance)}</b>${x.active?'':' - موقوف'} - ${x.online?'🟢 متواجد':'⚪ مغلق'}</p><input type="number" id="amt_${x.id}" placeholder="المبلغ (بالسالب للخصم)"><div class="row"><button class="go" data-top="${x.id}">تعديل الرصيد</button><button data-active="${x.id}" data-to="${x.active?0:1}">${x.active?'إيقاف':'تفعيل'}</button></div><button data-bonus="${x.id}" data-src="amt_${x.id}" data-driver="1">🎁 إضافة كحافز</button></div>`).join(''));
+ put('drivers',`<div class="card"><h2>السواق (${list.length})</h2></div>`+list.map(x=>`<div class="card"><b>${esc(x.name)}</b> <span dir="ltr">${esc(x.phone)}</span><p>${esc(vname(x.vehicle))} - الرصيد: <b>${money(x.balance)}</b>${x.active?'':' - موقوف'} - ${x.online?'🟢 متواجد':'⚪ مغلق'}</p><input type="number" id="amt_${x.id}" placeholder="المبلغ (بالسالب للخصم)"><div class="row"><button class="go" data-top="${x.id}">تعديل الرصيد</button><button data-fam="${x.id}" data-to="${x.family?0:1}">${x.family?'إلغاء اعتماد العوائل':'اعتمده للعوائل'}</button><button data-active="${x.id}" data-to="${x.active?0:1}">${x.active?'إيقاف':'تفعيل'}</button></div><button data-bonus="${x.id}" data-src="amt_${x.id}" data-driver="1">🎁 إضافة كحافز</button></div>`).join(''));
 }
 async function apps(){
  const list=must(await db.from('applications').select().eq('status','pending').order('created_at'));
@@ -475,13 +475,23 @@ function drawCtl(){const off=ui.off||{};
  <div class="card"><h2>🛠️ وضع الصيانة</h2>${tick('u_maint','إيقاف الطلبات الجديدة',ui.maint)}<input id="u_maint_msg" maxlength="140" placeholder="رسالة للناس (اختياري)" value="${esc(ui.maint_msg||'')}"></div>
  <div class="card"><h2>🧩 الخدمات (المؤشر = شغالة)</h2>${SERVICES.map(([k,n])=>tick('s_'+k,n,!off[k])).join('')}</div>
  <div class="card"><h2>🚗 المركبات (المؤشر = شغالة)</h2>${types.map(v=>tick('s_'+v.key,esc(v.name),!off[v.key])+`<input id="n_${v.key}" maxlength="30" value="${esc(v.name)}" aria-label="اسم المركبة">`).join('')}</div>
- <button type="button" class="go" id="uisave">حفظ التغييرات</button>`);
+ <div class="card"><h2>👨‍👩‍👧 سايق العوائل</h2>${tick('u_fam','إظهار الخيار للزبون',ui.fam)}<small>اعتمد السواق أول من تبويب السواق، وإلا الطلب ما يوصل لأحد</small></div>
+ <div class="card"><h2>🤝 ادعُ صديقك</h2><label>مكافأة الداعي بالدينار (0 = مطفية)<input type="number" id="u_ref" min="0" step="250" value="${+ui.ref||0}"></label></div>
+ <button type="button" class="go" id="uisave">حفظ التغييرات</button>
+ <div class="card"><h2>🎟️ أكواد الخصم</h2><small>الخصم على حساب التطبيق: ينضاف لرصيد الكابتن من تخلص الرحلة</small><input id="pc_code" maxlength="20" placeholder="الكود، مثلاً MERHAL"><input id="pc_amount" type="number" min="250" step="250" placeholder="مبلغ الخصم بالدينار"><input id="pc_max" type="number" min="1" placeholder="كم مرة ينستعمل (كلهم)"><input id="pc_days" type="number" min="0" placeholder="كم يوم يبقى (0 = بلا انتهاء)"><button type="button" class="go" id="pcadd">أضف الكود</button><div id="pclist"></div></div>
+ <div class="card"><h2>🕒 الحجوزات القادمة</h2><div id="bklist"></div></div>`);
+ extras().catch(()=>{});
+}
+async function extras(){
+ const x=must(await db.rpc('admin_extras'));if(!$('pclist'))return;
+ $('pclist').innerHTML=x.promos.map(p=>`<div class="line"><span><b>${esc(p.code)}</b> - ${money(p.amount)}<br><small>انستعمل ${p.used} من ${p.max}${p.on?'':' - متوقف'}</small></span>${p.on?`<button data-pstop="${esc(p.code)}" style="width:auto">إيقاف</button>`:''}</div>`).join('')||'<p>ماكو أكواد</p>';
+ $('bklist').innerHTML=x.bookings.map(k=>`<p><b>${new Date(k.at).toLocaleString('ar-IQ-u-nu-latn',{dateStyle:'short',timeStyle:'short'})}</b> - <span dir="ltr">${esc(k.phone)}</span><br>${esc(k.from)} ← ${esc(k.to)}</p>`).join('')||'<p>ماكو حجوزات</p>';
 }
 async function saveCtl(b){
  const val=id=>$(id).value.trim(),off={};
  for(const k of [...SERVICES.map(x=>x[0]),...types.map(v=>v.key)])if(!$('s_'+k).checked)off[k]=true;
  if(types.every(v=>off[v.key]))return say('لازم تبقى مركبة وحدة على الأقل شغالة');
- const next={title:val('u_title'),banner_on:$('u_banner_on').checked,banner_title:val('u_banner_title'),banner_text:val('u_banner_text'),banner_img:$('u_noimg')&&$('u_noimg').checked?'':ui.banner_img||'',maint:$('u_maint').checked,maint_msg:val('u_maint_msg'),off};
+ const next={title:val('u_title'),banner_on:$('u_banner_on').checked,banner_title:val('u_banner_title'),banner_text:val('u_banner_text'),banner_img:$('u_noimg')&&$('u_noimg').checked?'':ui.banner_img||'',maint:$('u_maint').checked,maint_msg:val('u_maint_msg'),off,fam:$('u_fam').checked,ref:Math.max(0,Math.round(+val('u_ref'))||0)};
  if(val('u_brand').toLowerCase()!='#173b75')next.brand=val('u_brand');
  if(val('u_accent').toLowerCase()!='#ff8a24')next.accent=val('u_accent');
  if(next.maint&&!ui.maint&&!confirm('توقف كل الطلبات الجديدة؟'))return;
@@ -518,6 +528,9 @@ document.addEventListener('click',async e=>{
  if(d.toMsg){mto=d.toMsg;document.querySelectorAll('[data-to-msg]').forEach(x=>x.className=x.dataset.toMsg==mto?'go':'')}
  if(id=='msend'){const t=$('mtitle').value.trim(),m=$('mbody').value.trim();if(!t||!m)return say('اكتب العنوان والنص');if(!confirm('إرسال الإشعار إلى '+toName[mto]+'؟'))return;b.disabled=true;if(await act('admin_broadcast',{p_to:mto,p_title:t,p_body:m},'انرسل ✓')){$('mtitle').value='';$('mbody').value='';setTimeout(refresh,4000)}b.disabled=false}
  if(id=='uisave'){await saveCtl(b);return}
+ if(id=='pcadd'){const c=$('pc_code').value.trim(),a=Math.round(+$('pc_amount').value),m=Math.round(+$('pc_max').value),y=Math.round(+$('pc_days').value)||0;if(!c||!(a>0)||!(m>0))return say('اكتب الكود والمبلغ وعدد المرات');if(!confirm('كود '+c+' بخصم '+money(a)+' لـ '+m+' مرة؟'))return;const r=await db.rpc('promo_save',{p_code:c,p_amount:a,p_max:m,p_days:y});if(r.error)return say(r.error.message);say('انضاف ✓');$('pc_code').value='';await extras();return}
+ if(d.pstop){await db.rpc('promo_stop',{p_code:d.pstop});await extras();return}
+ if(d.fam){const r=await db.from('drivers').update({family:d.to=='1'}).eq('id',d.fam).select();done(r,'تم ✓');await refresh();return}
  if(id=='uireset'){$('u_brand').value='#173B75';$('u_accent').value='#FF8A24';say('اضغط حفظ حتى يتطبق');return}
  if(id=='savecfg'){
   let res=await db.from('settings').update({commission:+$('commission').value,support_phone:$('support').value.trim(),police_phone:$('police').value.trim()}).eq('id',1).select();
