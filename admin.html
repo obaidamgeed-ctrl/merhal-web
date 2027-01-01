@@ -1,4 +1,8 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#173B75"><title>إدارة مرحال</title>
+<!doctype html><html lang="ar" dir="rtl"><head><script>(()=>{if(!location.protocol.startsWith('http'))return;const seen=new Set();
+function send(m){m=String(m||'').slice(0,400);if(!m||m=='Script error.'||seen.has(m)||seen.size>=5)return;seen.add(m);
+ fetch('https://nibngozxjbsogbwptpln.supabase.co/rest/v1/rpc/log_error',{method:'POST',headers:{apikey:'sb_publishable_usSUhjkxTxrmS_RVPBQ-Uw_MUm7a2Iv','Content-Type':'application/json'},body:JSON.stringify({p_app:'admin',p_message:m,p_ua:navigator.userAgent})}).catch(()=>{})}
+addEventListener('error',e=>send(e.message+(e.lineno?' @'+e.lineno:'')));
+addEventListener('unhandledrejection',e=>send('promise: '+((e.reason&&e.reason.message)||e.reason)))})();</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#173B75"><title>إدارة مرحال</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
@@ -480,13 +484,20 @@ function drawCtl(){const off=ui.off||{};
  <button type="button" class="go" id="uisave">حفظ التغييرات</button>
  <div class="card"><h2>🎟️ أكواد الخصم</h2><small>الخصم على حساب التطبيق: ينضاف لرصيد الكابتن من تخلص الرحلة</small><input id="pc_code" maxlength="20" placeholder="الكود، مثلاً MERHAL"><input id="pc_amount" type="number" min="250" step="250" placeholder="مبلغ الخصم بالدينار"><input id="pc_max" type="number" min="1" placeholder="كم مرة ينستعمل (كلهم)"><input id="pc_days" type="number" min="0" placeholder="كم يوم يبقى (0 = بلا انتهاء)"><button type="button" class="go" id="pcadd">أضف الكود</button><div id="pclist"></div></div>
  <div class="card"><h2>🕒 الحجوزات القادمة</h2><div id="bklist"></div></div>
+ <div class="card"><h2>🩺 المراقبة</h2><div id="health">دا يتحمل...</div></div>
  <div class="card"><h2>💾 نسخة احتياطية</h2><small>تنزل كل البيانات بملف على تلفونك (بدون صور المستمسكات). الملف بيه أرقام الناس، لا تدزه لأحد.</small><button type="button" class="go" id="bkdl">نزّل النسخة هسه</button></div>`);
- extras().catch(()=>{});
+ extras().catch(()=>{});health().catch(()=>{});
 }
 async function extras(){
  const x=must(await db.rpc('admin_extras'));if(!$('pclist'))return;
  $('pclist').innerHTML=x.promos.map(p=>`<div class="line"><span><b>${esc(p.code)}</b> - ${money(p.amount)}<br><small>انستعمل ${p.used} من ${p.max}${p.on?'':' - متوقف'}</small></span>${p.on?`<button data-pstop="${esc(p.code)}" style="width:auto">إيقاف</button>`:''}</div>`).join('')||'<p>ماكو أكواد</p>';
  $('bklist').innerHTML=x.bookings.map(k=>`<p><b>${new Date(k.at).toLocaleString('ar-IQ-u-nu-latn',{dateStyle:'short',timeStyle:'short'})}</b> - <span dir="ltr">${esc(k.phone)}</span><br>${esc(k.from)} ← ${esc(k.to)}</p>`).join('')||'<p>ماكو حجوزات</p>';
+}
+async function health(){
+ const x=must(await db.rpc('admin_health'));if(!$('health'))return;
+ const t=d=>new Date(d).toLocaleString('ar-IQ-u-nu-latn',{dateStyle:'short',timeStyle:'short'});
+ $('health').innerHTML=(x.issues.length?x.issues.map(i=>`<p>⚠️ <b>${esc(i.detail)}</b><br><small>${t(i.at)}</small></p>`).join(''):'<p>✅ السيرفر: ماكو أعطال آخر ٧ أيام</p>')
+  +(x.errors.length?'<p><b>أخطاء التطبيق</b></p>'+x.errors.map(e=>`<p dir="auto"><small>${e.app=='rider'?'الزبون':e.app=='driver'?'الكابتن':'الإدارة'} · ${e.hits} مرة · ${t(e.at)}</small><br>${esc(e.message)}</p>`).join(''):'<p>✅ التطبيق: ماكو أخطاء مسجلة</p>');
 }
 async function saveCtl(b){
  const val=id=>$(id).value.trim(),off={};

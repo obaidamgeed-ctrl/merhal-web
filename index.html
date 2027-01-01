@@ -1,4 +1,8 @@
-<!doctype html><html lang="ar" dir="rtl"><head><link rel="preconnect" href="https://cdn.jsdelivr.net"><link rel="preconnect" href="https://maps.googleapis.com"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#173B75"><title>تكسي مرحال</title>
+<!doctype html><html lang="ar" dir="rtl"><head><script>(()=>{if(!location.protocol.startsWith('http'))return;const seen=new Set();
+function send(m){m=String(m||'').slice(0,400);if(!m||m=='Script error.'||seen.has(m)||seen.size>=5)return;seen.add(m);
+ fetch('https://nibngozxjbsogbwptpln.supabase.co/rest/v1/rpc/log_error',{method:'POST',headers:{apikey:'sb_publishable_usSUhjkxTxrmS_RVPBQ-Uw_MUm7a2Iv','Content-Type':'application/json'},body:JSON.stringify({p_app:'rider',p_message:m,p_ua:navigator.userAgent})}).catch(()=>{})}
+addEventListener('error',e=>send(e.message+(e.lineno?' @'+e.lineno:'')));
+addEventListener('unhandledrejection',e=>send('promise: '+((e.reason&&e.reason.message)||e.reason)))})();</script><link rel="preconnect" href="https://cdn.jsdelivr.net"><link rel="preconnect" href="https://maps.googleapis.com"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#173B75"><title>تكسي مرحال</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
 <style>
@@ -982,4 +986,12 @@ document.addEventListener('click',async e=>{
  else if(d.unbook){if(!d.sure){b.dataset.sure=1;b.textContent='اضغط مرة ثانية لتأكيد الإلغاء';return}await db.rpc('cancel_booking',{p_id:+d.unbook});bookings()}
  else if(b.id=='xrefgo'){const r=await db.rpc('use_ref_code',{p_code:E('xref').value});say(r.error?r.error.message:'تم ✓ صديقك ياخذ مكافأته بعد أول رحلة إلك')}
 });
-})();</script></body></html>
+})();</script><div id="srvdown" role="alert" hidden><button type="button" aria-label="إغلاق">×</button><b></b><p></p><a href="tel:07884466117">📞 اتصل بينا 07884466117</a></div>
+<style>#srvdown{position:fixed;left:10px;right:10px;top:10px;z-index:9000;background:#b71c1c;color:#fff;border-radius:18px;padding:14px;text-align:center;box-shadow:0 8px 24px #0006}#srvdown[hidden]{display:none}html body #srvdown button{position:absolute;top:6px;left:8px;width:32px;height:32px;margin:0;padding:0;border:0;border-radius:50%;background:#0003;color:#fff;font-size:20px;box-shadow:none}#srvdown p{margin:6px 0 10px}html body #srvdown a{display:block;background:#fff;color:#b71c1c;border-radius:14px;padding:11px;font-weight:700;text-decoration:none}</style>
+<script>(()=>{const box=document.getElementById('srvdown');let bad=0,shut=false;if(!location.protocol.startsWith('http'))return;box.querySelector('button').onclick=()=>{shut=true;box.hidden=true};
+async function check(){if(document.hidden)return;const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);let ok=false;
+ try{const r=await fetch('https://nibngozxjbsogbwptpln.supabase.co/auth/v1/health',{headers:{apikey:'sb_publishable_usSUhjkxTxrmS_RVPBQ-Uw_MUm7a2Iv'},cache:'no-store',signal:c.signal});ok=r.status<500}catch(e){}finally{clearTimeout(t)}
+ bad=ok?0:bad+1;if(ok)shut=false;box.hidden=shut||bad<2;if(bad<2){if(bad)setTimeout(check,5000);return}
+ const net=navigator.onLine!==false;box.querySelector('b').textContent=net?'الخدمة متوقفة مؤقتاً':'ماكو إنترنت';
+ box.querySelector('p').textContent=net?'تأكد من النت، وإذا شغال اتصل بينا ونرتب رحلتك':'تأكد من النت، وللضرورة اتصل بينا'}
+check();setInterval(check,30000);addEventListener('online',check);document.addEventListener('visibilitychange',check)})();</script></body></html>

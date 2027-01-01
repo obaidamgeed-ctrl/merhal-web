@@ -1,0 +1,15 @@
+name: Server uptime check
+on:
+  schedule:
+    - cron: '7,27,47 * * * *'
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Server answers
+        run: |
+          # the publishable key is the public client key already shipped inside the app
+          curl -fsS --retry 3 --retry-delay 30 --retry-all-errors --max-time 20 \
+            -H 'apikey: sb_publishable_usSUhjkxTxrmS_RVPBQ-Uw_MUm7a2Iv' \
+            https://nibngozxjbsogbwptpln.supabase.co/auth/v1/health
