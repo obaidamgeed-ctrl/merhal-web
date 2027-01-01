@@ -615,7 +615,7 @@ function drawSide(rt){
  put('rating',n?`<div class="box score"><h1>${avg} <span>★</span></h1><small>من ${n} تقييم</small>${[5,4,3,2,1].map(k=>{const c=rt.filter(r=>r.rating==k).length;return `<div class="sb"><b>${k} ★</b><em><i style="width:${c/n*100}%"></i></em><b>${c}</b></div>`}).join('')}</div>`:empty(IC.star,'ماكو تقييمات بعد','تقييم الزبائن يظهر هنا بعد رحلاتك'));
  const chat=cfg.support_phone?row(`href="https://wa.me/${wa()}" target="_blank" rel="noopener"`,IC.chat,'محادثة مباشرة مع الدعم','#e6f6f4','','a'):'';
  put('help',`<p class="sec">الدعم</p><div class="box">${row('data-sup="1"',IC.chat,'الدعم الفني','#e6f6f4','راسل الإدارة')}${chat}${row('data-tab="group"',IC.inbox,'الرسائل الواردة','#e6f6f4')}</div><p class="sec">الرحلات الأخيرة</p>${past.length?`<div class="box">${past.slice(0,3).map(tripRow).join('')}</div>`:'<div class="box"><p>ماكو رحلات بعد</p></div>'}<div class="box">${row('data-tab="trips"',IC.trips,'كل رحلاتي السابقة','#eef0f6')}</div>`);
- const del=cfg.support_phone?row(`href="https://wa.me/${wa()}?text=${encodeURIComponent('أريد حذف حسابي. رمز السائق: '+me)}" target="_blank" rel="noopener"`,IC.trash,'<em class="red">طلب حذف الحساب</em>','#fde8e8','يوصل الطلب للإدارة','a'):'';
+ const del=row('data-delacc="1"',IC.trash,'<em class="red">حذف حسابي</em>','#fde8e8','حذف نهائي');
  put('settings',`<p class="sec">التنبيهات</p><div class="box">${row('data-notify="1"',IC.bell,'الإشعارات','#e6f6f4',window.Notification&&Notification.permission=='granted'?'مفعّلة':'اضغط للتفعيل')}</div><p class="sec">عن مرحال</p><div class="box">${row('href="privacy.html"',IC.shield,'سياسة الخصوصية','#f3efff','','a')}</div><p class="sec">الحساب</p><div class="box">${row('data-tab="me"',IC.user,'معلوماتي','#eef0f6')}${del}</div><button class="leave" id="leave">تسجيل الخروج</button>`);
 }
 async function group(){const [g,o]=await Promise.all([db.rpc('group_feed'),db.from('settings').select('group_open').eq('id',1)]);msgAt=Date.now();if(o.data&&o.data[0])gopen=!!o.data[0].group_open;if(!g.error){msgs=g.data||[];drawGroup()}}
@@ -816,4 +816,17 @@ document.addEventListener('click',async e=>{
   const {error}=await db.rpc('set_trip_types',{p_local:n.local,p_ext:n.ext});saving=false;
   if(error)return say(error.message);st=n;draw()}
 },true);
+})();</script><script>(()=>{
+const KEY='merhal_driver';let busy=false;
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-delacc]');if(!b||busy)return;
+ const s=b.querySelector('span')||b;
+ if(!b.dataset.sure){b.dataset.sure=1;const old=s.innerHTML;s.innerHTML='<em class="red">اضغط مرة ثانية للحذف النهائي</em>';
+  say('حسابك ينحذف نهائياً من تطبيق الزبون والكابتن، ورصيد الكابتن يروح');setTimeout(()=>{delete b.dataset.sure;s.innerHTML=old},6000);return}
+ busy=true;
+ const r=await db.rpc('delete_my_account');
+ if(r.error){busy=false;say(/[\u0600-\u06FF]/.test(r.error.message)?r.error.message:'ما انحذف الحساب، تأكد من النت وجرب مرة ثانية');return}
+ try{await db.storage.from('avatars').remove([me+'.jpg']);
+  const l=await db.storage.from('driver-docs').list(me);if(l.data&&l.data.length)await db.storage.from('driver-docs').remove(l.data.map(f=>me+'/'+f.name))}catch(_){}
+ await db.auth.signOut({scope:'local'}).catch(()=>{});localStorage.removeItem(KEY);say('انحذف حسابك');setTimeout(()=>location.reload(),1500)});
 })();</script></body></html>
