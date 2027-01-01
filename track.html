@@ -1,0 +1,28 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>تتبع الرحلة - مرحال</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>body{margin:0;font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;background:#173B75;color:#fff;height:100dvh;display:flex;flex-direction:column}
+header{padding:14px;text-align:center;font-weight:700;font-size:1.2rem}#map{flex:1;min-height:200px}#info{padding:14px 18px;line-height:1.9}#info b{color:#FF8A24}
+.pin{width:18px;height:18px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 6px #0008}</style></head><body>
+<header>مرحال · تتبع الرحلة</header><div id="map"></div><div id="info" aria-live="polite">دا يتحمل...</div>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const API='https://nibngozxjbsogbwptpln.supabase.co/rest/v1/rpc/track_ride',KEY='sb_publishable_usSUhjkxTxrmS_RVPBQ-Uw_MUm7a2Iv';
+const t=new URLSearchParams(location.search).get('t'),info=document.getElementById('info');
+const map=window.L?L.map('map').setView([34.14,42.37],13):null;
+if(map)L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const marks={};let fitted=false,timer;
+const put=(k,lat,lng,color,label)=>{if(!map||lat==null)return;if(marks[k])return marks[k].setLatLng([lat,lng]);marks[k]=L.marker([lat,lng],{title:label,icon:L.divIcon({className:'',html:`<div class="pin" style="background:${color}"></div>`,iconSize:[24,24]})}).addTo(map).bindTooltip(label)};
+const line=(label,v)=>{const p=document.createElement('div');p.append(label+': ');const b=document.createElement('b');b.textContent=v||'-';p.append(b);info.append(p)};
+const end=m=>{info.textContent=m;clearInterval(timer);if(marks.car){marks.car.remove();delete marks.car}};
+async function pull(){
+ try{const res=await fetch(API,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:t})});
+  if(!res.ok)return;const r=await res.json();
+  if(!r)return end('الرابط منتهي أو غير صحيح');
+  if(r.status!=='accepted')return end(r.status==='done'?'✓ انتهت الرحلة':'انلغت الرحلة');
+  put('from',r.plat,r.plng,'#2bbf72','نقطة الانطلاق');put('to',r.dlat,r.dlng,'#e04848','الوجهة');put('car',r.lat,r.lng,'#FF8A24','السيارة');
+  if(map&&!fitted){const a=Object.values(marks).map(m=>m.getLatLng());if(a.length){map.fitBounds(L.latLngBounds(a).pad(.3));fitted=true}}
+  info.textContent='';line('الحالة',r.started?'الرحلة شغالة':'الكابتن بالطريق');line('الكابتن',r.driver);line('السيارة',[r.type,r.car].filter(Boolean).join(' - '));line('الوجهة',r.destination);
+ }catch(e){}
+}
+if(!/^[0-9a-f-]{36}$/i.test(t||''))end('الرابط غير صحيح');else{pull();timer=setInterval(pull,5000)}
+</script></body></html>

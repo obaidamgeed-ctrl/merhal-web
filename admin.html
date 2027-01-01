@@ -160,7 +160,15 @@ addEventListener('click',e=>{if(e.target.closest('[data-chat]'))openChat();else 
 addEventListener('popstate',e=>{if(chatOpen()){e.stopImmediatePropagation();closeChat()}});
 setInterval(()=>{chatTick++;if(chatRide&&!document.hidden&&(chatOpen()||chatTick%2==0))pull()},3000);
 const chatBtn=who=>`<button type="button" class="incall" data-incall="1">📞 اتصال مجاني داخل التطبيق</button><button type="button" class="chatbtn" data-chat>💬 مراسلة ${who}</button>`;
-const etaBox=(r,drv)=>r.status!='accepted'||r.arrived_at||r.started_at||!r.eta_at?'':`<div class="eta"><small>${drv?'توصل للزبون خلال':'الكابتن يوصلك خلال'}</small><b data-eta="${esc(r.eta_at)}">--:--</b>${drv?`<div><button type="button" data-etad="-1" data-r="${r.id}" aria-label="نقص دقيقة">− دقيقة</button><button type="button" data-etad="1" data-r="${r.id}" aria-label="زود دقيقة">+ دقيقة</button></div>`:''}</div>`;
+const etaBox=(r,drv)=>r.status!='accepted'||r.here_at||r.arrived_at||r.started_at||!r.eta_at?'':`<div class="eta"><small>${drv?'توصل للزبون خلال':'الكابتن يوصلك خلال'}</small><b data-eta="${esc(r.eta_at)}">--:--</b>${drv?`<div><button type="button" data-etad="-1" data-r="${r.id}" aria-label="نقص دقيقة">− دقيقة</button><button type="button" data-etad="1" data-r="${r.id}" aria-label="زود دقيقة">+ دقيقة</button></div>`:''}</div>`;
+const hereBox=(r,drv)=>r.status!='accepted'||r.started_at?'':drv?(r.here_at?'<p class="here">✓ بلغت الزبون إنك وصلت</p>':`<button type="button" class="go" data-here="${r.id}">📍 وصلت</button>`):(r.here_at?'<p class="here">📍 الكابتن وصل وينتظرك</p>':'');
+const shareBtn=r=>`<button type="button" class="shr" data-share="${r.id}">📤 شارك رحلتك ويا أهلك</button>`;
+addEventListener('click',async e=>{const b=e.target.closest('[data-here],[data-share]');if(!b||b.disabled)return;b.disabled=true;
+ if(b.dataset.here){const r=await db.rpc('driver_here',{p_ride:+b.dataset.here});if(r.error){b.disabled=false;return say(r.error.message)}b.outerHTML='<p class="here">✓ بلغت الزبون إنك وصلت</p>';return}
+ const r=await db.rpc('share_ride',{p_ride:+b.dataset.share});b.disabled=false;if(r.error)return say(r.error.message);
+ const url=new URL('track.html?t='+r.data,location.href).href,text='تابع رحلتي بمرحال:';
+ if(navigator.share)return void navigator.share({text,url}).catch(()=>{});
+ location.href='https://wa.me/?text='+encodeURIComponent(text+' '+url)});
 const etaTick=()=>document.querySelectorAll('[data-eta]').forEach(e=>{const s=Math.max(0,Math.round((Date.parse(e.dataset.eta)-Date.now())/1000)),t=s?String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'):'على وشك الوصول';if(e.textContent!==t){e.textContent=t;e.classList.toggle('due',!s)}});
 setInterval(etaTick,500);
 addEventListener('click',async e=>{const b=e.target.closest('[data-etad]');if(!b||b.disabled)return;b.disabled=true;const r=await db.rpc('set_eta',{p_ride:+b.dataset.r,p_delta:+b.dataset.etad});b.disabled=false;if(r.error)return say(r.error.message);const x=b.closest('.eta').querySelector('[data-eta]');x.dataset.eta=r.data;etaTick()});
