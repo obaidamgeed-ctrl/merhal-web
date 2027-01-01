@@ -116,6 +116,7 @@ public class MainActivity extends Activity {
 
     class Bridge {
         /* called by the captain page: keep sending my place while online or on a ride */
+        @JavascriptInterface public void key(String k) { TripService.key = k == null ? "" : k; }
         @JavascriptInterface public void state(boolean online, String ride, String token) {
             runOnUiThread(() -> {
                 TripService.online = online;

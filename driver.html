@@ -350,7 +350,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-etad]');if(!b
 const tel=p=>`<a class="call" href="tel:${esc(String(p||'').replace(/[^0-9+]/g,''))}"><svg class="ic" viewBox="0 0 64 64" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:4.4;stroke-linecap:round;stroke-linejoin:round;width:22px;height:22px;vertical-align:middle;margin-inline-end:6px"><path d="M18 8l9 9-6 7q6 12 18 18l7-6 9 9-5 8q-3 3-8 1C24 47 15 38 8 20q-2-5 1-8z"/></svg>اتصال ${esc(p)}</a>`;
 const okPhone=p=>/^(\+964|0)7\d{9}$/.test(p);
 async function leave(b,key){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='اضغط مرة ثانية للخروج';setTimeout(()=>{delete b.dataset.sure;b.textContent='تسجيل الخروج'},4000);return}
- b.disabled=true;if(window.Push&&Push.token())await db.rpc('delete_fcm',{p_token:Push.token()}).then(()=>{},()=>{});await db.auth.signOut({scope:'local'}).catch(()=>{});localStorage.removeItem(key);location.reload()}
+ b.disabled=true;if(window.Push&&Push.token())await db.rpc('delete_fcm',{p_token:Push.token()}).then(()=>{},()=>{});if(window.Android){if(Android.key){await db.rpc('drop_ping_key').then(()=>{},()=>{});Android.key('')}if(Android.state)Android.state(false,'0','')}await db.auth.signOut({scope:'local'}).catch(()=>{});localStorage.removeItem(key);location.reload()}
 /* live check under the phone box */
 function phoneHint(){const el=$('phone'),h=$('phint');if(!h)return;const v=el.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+]/g,'').replace(/^\+964/,'0');if(v!==el.value)el.value=v;
  const n=v.length,ok=okPhone(v),bad=(n>1&&!v.startsWith('07'))||n>11,left=11-n;h.className='ph'+(ok?' ok':bad?' bad':'');el.classList.toggle('ok',ok);
@@ -550,7 +550,10 @@ function beat(){if(!me||!online||!navigator.geolocation)return;navigator.geoloca
 setInterval(beat,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)beat()});
 let watch=null,active=0,sent=0,lock=null;
 /* inside the Android app, a native service keeps sending the place with the screen off */
-function native(){if(window.Android&&db&&me)db.auth.getSession().then(({data})=>Android.state(!!online,String(active||0),data.session?data.session.access_token:''))}
+let pk='',pkFor='',pkAt=0;
+async function native(){if(!(window.Android&&db&&me))return;const {data}=await db.auth.getSession();
+ if(Android.key){if(data.session&&(pkFor!=me||Date.now()-pkAt>36e5)){const r=await db.rpc('my_ping_key');if(!r.error){pk=r.data||'';pkFor=me;pkAt=Date.now()}}if(!data.session)pk=pkFor='';Android.key(pk)}
+ Android.state(!!online,String(active||0),data.session?data.session.access_token:'')}
 setInterval(native,20000);
 /* keep the screen on during a ride: a web page stops sending its place when the phone sleeps */
 function awake(){if(active&&!lock&&!document.hidden&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{lock=l;l.onrelease=()=>lock=null}).catch(()=>{});else if(!active&&lock){lock.release().catch(()=>{});lock=null}}

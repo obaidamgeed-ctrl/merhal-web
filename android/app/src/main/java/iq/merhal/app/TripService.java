@@ -22,6 +22,8 @@ public class TripService extends Service implements LocationListener {
     static volatile boolean online, running;
     static volatile long ride;
     static volatile String token = "";
+    /* set by the page: still works after the login token expires in the background */
+    static volatile String key = "";
     private final ExecutorService net = Executors.newSingleThreadExecutor();
     private PowerManager.WakeLock lock;
     private long sent, gpsAt;
@@ -74,13 +76,14 @@ public class TripService extends Service implements LocationListener {
         if (LocationManager.GPS_PROVIDER.equals(l.getProvider())) gpsAt = now; else if (now - gpsAt < 10000) return;
         if (now - sent < (r > 0 ? 1900 : 20000)) return;
         sent = now;
-        final String fn = r > 0 ? "set_driver_location" : "ping_location", t = token;
-        final String body = String.format(Locale.US, r > 0 ? "{\"ride\":" + r + ",\"lat\":%f,\"lng\":%f}" : "{\"lat\":%f,\"lng\":%f}", l.getLatitude(), l.getLongitude());
+        final String t = token, k = key;
+        final String fn = !k.isEmpty() ? "ping_key" : r > 0 ? "set_driver_location" : "ping_location";
+        final String body = !k.isEmpty() ? String.format(Locale.US, "{\"k\":\"%s\",\"ride\":%d,\"lat\":%f,\"lng\":%f}", k, r, l.getLatitude(), l.getLongitude()) : String.format(Locale.US, r > 0 ? "{\"ride\":" + r + ",\"lat\":%f,\"lng\":%f}" : "{\"lat\":%f,\"lng\":%f}", l.getLatitude(), l.getLongitude());
         net.execute(() -> {
             try {
                 HttpURLConnection h = (HttpURLConnection) new URL(API + fn).openConnection();
                 h.setRequestMethod("POST"); h.setDoOutput(true); h.setConnectTimeout(10000); h.setReadTimeout(10000);
-                h.setRequestProperty("apikey", KEY); h.setRequestProperty("Authorization", "Bearer " + t); h.setRequestProperty("Content-Type", "application/json");
+                h.setRequestProperty("apikey", KEY); if (k.isEmpty()) h.setRequestProperty("Authorization", "Bearer " + t); h.setRequestProperty("Content-Type", "application/json");
                 try (OutputStream o = h.getOutputStream()) { o.write(body.getBytes("UTF-8")); }
                 h.getResponseCode(); h.disconnect();
             } catch (Exception e) { }
