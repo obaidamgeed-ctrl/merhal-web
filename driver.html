@@ -396,7 +396,7 @@ const TILES=[
 function baseLayer(m,i=0){
  if(!TILES[i])return freeLayer(m);
  m.setMaxZoom(19);
- const layer=L.tileLayer(TILES[i],{maxZoom:19,attribution:'© TomTom'});let ok=0,bad=0;
+ const layer=L.tileLayer(TILES[i],{maxZoom:19,keepBuffer:4,attribution:'© TomTom'});let ok=0,bad=0;
  layer.on('tileload',()=>ok++);
  layer.on('tileerror',()=>{if(!ok&&++bad==3){layer.remove();baseLayer(m,i+1)}});
  layer.addTo(m);return layer}
@@ -430,7 +430,7 @@ function road(a,b){const k=[a,b].join();return routes[k]||(routes[k]=(async()=>{
 function mapLayer(m){
  if(m.attributionControl&&m.attributionControl.setPrefix)m.attributionControl.setPrefix(false);
  // two stacked maps are heavy on some phones: let the user switch to a single light layer
- let light=false;try{light=localStorage.merhal_map=='light'}catch(_){}
+ let light=true;try{light=localStorage.merhal_map!='google'}catch(_){}
  const sw=L.control({position:'topright'});sw.onAdd=()=>{const b=L.DomUtil.create('button','mapsw');b.type='button';b.textContent=light?'🗺️ خريطة كوكل':'⚡ خريطة خفيفة';
   b.style.cssText='width:auto;margin:90px 12px 0;padding:8px 12px;border:0;border-radius:18px;background:#173B75;color:#fff;font:inherit;font-size:.8rem;box-shadow:0 2px 8px #0004';
   L.DomEvent.disableClickPropagation(b);L.DomEvent.on(b,'click',()=>{try{localStorage.merhal_map=light?'google':'light'}catch(_){}location.reload()});return b};sw.addTo(m);
