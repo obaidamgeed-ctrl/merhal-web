@@ -160,6 +160,10 @@ addEventListener('click',e=>{if(e.target.closest('[data-chat]'))openChat();else 
 addEventListener('popstate',e=>{if(chatOpen()){e.stopImmediatePropagation();closeChat()}});
 setInterval(()=>{chatTick++;if(chatRide&&!document.hidden&&(chatOpen()||chatTick%2==0))pull()},3000);
 const chatBtn=who=>`<button type="button" class="incall" data-incall="1">📞 اتصال مجاني داخل التطبيق</button><button type="button" class="chatbtn" data-chat>💬 مراسلة ${who}</button>`;
+const etaBox=(r,drv)=>r.status!='accepted'||r.arrived_at||r.started_at||!r.eta_at?'':`<div class="eta"><small>${drv?'توصل للزبون خلال':'الكابتن يوصلك خلال'}</small><b data-eta="${esc(r.eta_at)}">--:--</b>${drv?`<div><button type="button" data-etad="-1" data-r="${r.id}" aria-label="نقص دقيقة">− دقيقة</button><button type="button" data-etad="1" data-r="${r.id}" aria-label="زود دقيقة">+ دقيقة</button></div>`:''}</div>`;
+const etaTick=()=>document.querySelectorAll('[data-eta]').forEach(e=>{const s=Math.max(0,Math.round((Date.parse(e.dataset.eta)-Date.now())/1000)),t=s?String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'):'على وشك الوصول';if(e.textContent!==t){e.textContent=t;e.classList.toggle('due',!s)}});
+setInterval(etaTick,500);
+addEventListener('click',async e=>{const b=e.target.closest('[data-etad]');if(!b||b.disabled)return;b.disabled=true;const r=await db.rpc('set_eta',{p_ride:+b.dataset.r,p_delta:+b.dataset.etad});b.disabled=false;if(r.error)return say(r.error.message);const x=b.closest('.eta').querySelector('[data-eta]');x.dataset.eta=r.data;etaTick()});
 const tel=p=>`<a class="call" href="tel:${esc(String(p||'').replace(/[^0-9+]/g,''))}">📞 اتصال ${esc(p)}</a>`;
 const okPhone=p=>/^(\+964|0)7\d{9}$/.test(p);
 async function leave(b,key){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='اضغط مرة ثانية للخروج';setTimeout(()=>{delete b.dataset.sure;b.textContent='تسجيل الخروج'},4000);return}
