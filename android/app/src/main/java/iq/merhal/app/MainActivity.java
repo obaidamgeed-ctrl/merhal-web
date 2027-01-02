@@ -15,8 +15,8 @@ import java.util.ArrayList;
 public class MainActivity extends Activity {
     static volatile boolean visible;
     static volatile String fcm = "";
-    static final String HOST = "obaidamgeed-ctrl.github.io";
-    static final String BASE = "https://" + HOST + "/merhal-web/";
+    static final String HOST = "merhal.net";
+    static final String BASE = "https://" + HOST + "/";
     private WebView web;
     private ValueCallback<Uri[]> files;
     private GeolocationPermissions.Callback geo;
